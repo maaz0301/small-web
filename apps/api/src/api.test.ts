@@ -44,6 +44,31 @@ describe('people', () => {
   });
 });
 
+describe('tabs', () => {
+  it('older data is one tab; tabs round-trip, stay per person, and bad input is rejected', async () => {
+    const people = (await request(http).get('/api/people')).body as { id: string }[];
+    const [a, b] = [people[0].id, people[1].id];
+    const e = (address: string, scrollY = 0) => ({ address, scrollY });
+    await request(http).put(`/api/people/${a}/nav`).send({ entries: [e('x.zz')], index: 0 }).expect(204);
+    const legacy = (await request(http).get(`/api/people/${a}/tabs`)).body;
+    expect(legacy.tabs).toHaveLength(1); expect(legacy.tabs[0].entries[0].address).toBe('x.zz');
+
+    const put = (id: string, body: object) => request(http).put(`/api/people/${id}/tabs`).send(body);
+    await put(a, { active: 'b', tabs: [{ id: 'a', entries: [e('one.zz'), e('two.zz', 40)], index: 1 }, { id: 'b', entries: [], index: -1 }] }).expect(204);
+    const got = (await request(http).get(`/api/people/${a}/tabs`)).body;
+    expect(got.active).toBe('b'); expect(got.tabs.map((t: any) => t.id)).toEqual(['a', 'b']);
+    expect(got.tabs[0].entries[1]).toEqual({ address: 'two.zz', scrollY: 40 });
+    expect((await request(http).get(`/api/people/${b}/tabs`)).body.tabs).toHaveLength(1); // other person untouched
+
+    expect((await put(a, { active: 'zz', tabs: [{ id: 'a', entries: [], index: -1 }] })).status).toBe(400);
+    expect((await put(a, { active: 'a', tabs: [{ id: 'a', entries: [], index: -1 }, { id: 'a', entries: [], index: -1 }] })).status).toBe(400);
+    expect((await put(a, { active: 'a', tabs: [{ id: 'a', entries: [e('q.zz')], index: 3 }] })).status).toBe(400);
+    expect((await put(a, { active: 'a', tabs: [] })).status).toBe(400);
+    const many = Array.from({ length: 13 }, (_, i) => ({ id: `t${i}`, entries: [], index: -1 }));
+    expect((await put(a, { active: 't0', tabs: many })).status).toBe(400);
+  });
+});
+
 describe('sites', () => {
   it('missing address is 404 nowhere, invalid too', async () => {
     const r = await request(http).get('/api/sites/old-pier.zz');
