@@ -19,6 +19,7 @@ import ProfileMenu from './ProfileMenu';
 import StartPage from './StartPage';
 import SettingsPanel from './SettingsPanel';
 import AddPersonDialog from './AddPersonDialog';
+import PictureDialog from './PictureDialog';
 import { useSettings } from '@/hooks/useSettings';
 
 // The shared reducer stays pure; 'replace' only exists here, to load a person's saved state.
@@ -62,6 +63,7 @@ export default function Browser() {
   const [fatal, setFatal] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showAddPerson, setShowAddPerson] = useState(false);
+  const [showPicture, setShowPicture] = useState(false);
   const { settings, update: updateSettings, reset: resetSettings } = useSettings();
 
   const navRef = useRef(nav); navRef.current = nav;
@@ -259,7 +261,7 @@ export default function Browser() {
           label="Address" value={draft} onChange={setDraft} onSubmit={submitAddress} placeholder="Type an address, like tidepool.zz" spellCheck={false} />
         <SubmitInput className="search" icon={<Icon name="search" size={16} />}
           label="Search" value={searchDraft} onChange={setSearchDraft} onSubmit={submitSearch} placeholder="Search the small web" />
-        <ProfileMenu people={people} person={person} onSwitch={setPersonId} onAdd={() => setShowAddPerson(true)} />
+        <ProfileMenu people={people} person={person} onSwitch={setPersonId} onAdd={() => setShowAddPerson(true)} onPicture={() => setShowPicture(true)} />
         <Menu label="Menu" trigger={<Icon name="more" />}>
           {(close) => (
             <>
@@ -322,6 +324,10 @@ export default function Browser() {
       </footer>
 
       {showSettings && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={() => setShowSettings(false)} />}
+      {showPicture && person && (
+        <PictureDialog person={person} onClose={() => setShowPicture(false)}
+          onSaved={(p) => { setPeople((l) => l.map((x) => (x.id === p.id ? p : x))); setShowPicture(false); }} />
+      )}
       {showAddPerson && (
         <AddPersonDialog
           onClose={() => setShowAddPerson(false)}
