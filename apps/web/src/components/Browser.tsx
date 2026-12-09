@@ -13,6 +13,7 @@ import IconButton from './ui/IconButton';
 import SubmitInput from './ui/SubmitInput';
 import Message from './ui/Message';
 import Icon from './ui/Icon';
+import Logo from './ui/Logo';
 import Menu, { MenuItem, MenuDivider } from './ui/Menu';
 import ProfileMenu from './ProfileMenu';
 import StartPage from './StartPage';
@@ -33,6 +34,9 @@ type Content =
   | { kind: 'error'; message: string };
 
 const PERSON_KEY = 'smallweb.person';
+const MAX_TABS = 12;
+type TabSnap = { id: string; nav: NavState };
+const newTabId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const isSearch = (a: string) => a.startsWith('search:');
 
 export default function Browser() {
@@ -40,6 +44,11 @@ export default function Browser() {
   const [personId, setPersonId] = useState('');
   const [nav, dispatch] = useReducer(uiReducer, emptyNav);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  // Tabs: every tab keeps its own back/forward trail. `nav` above is the ACTIVE tab's live trail; the active entry
+  // in `tabs` is only a stale snapshot, so anything that needs all tabs overlays `nav` on it (see allTabs()).
+  const [tabs, setTabs] = useState<TabSnap[]>([]);
+  const [activeId, setActiveId] = useState('');
+  const [titles, setTitles] = useState<Record<string, string>>({});
   const [content, setContent] = useState<Content>({ kind: 'blank' });
   const [arrival, setArrival] = useState<{ n: number; via: Via | null }>({ n: 0, via: null });
   const [draft, setDraft] = useState('');
@@ -76,10 +85,12 @@ export default function Browser() {
     localStorage.setItem(PERSON_KEY, personId);
     setLoadedFor(null); setContent({ kind: 'blank' }); setShowHistory(false);
     let live = true;
-    api.getNav(personId).then((s) => {
+    api.getTabs(personId).then((r) => {
       if (!live) return;
       lastSig.current = '';
-      dispatch({ type: 'replace', state: s });
+      const loaded = r.tabs.map((t) => ({ id: t.id, nav: { entries: t.entries, index: t.index } }));
+      setTabs(loaded); setActiveId(r.active); setTitles({});
+      dispatch({ type: 'replace', state: loaded.find((t) => t.id === r.active)?.nav ?? emptyNav });
       setLoadedFor(personId);
       setArrival((a) => ({ n: a.n + 1, via: null })); // restoring is not a visit
     }, (e) => live && setFatal(e.message));
@@ -116,12 +127,15 @@ export default function Browser() {
   // ---- persist nav state: immediate when the stack changed, 300 ms debounce for scroll-only changes ----
   useEffect(() => {
     if (!personId || loadedFor !== personId) return;
-    const sig = JSON.stringify([nav.entries.map((e) => [e.address, e.searchQuery]), nav.index]);
+    if (!activeId || !tabs.length) return;
+    const all = tabs.map((t) => (t.id === activeId ? { id: t.id, nav } : t));
+    const sig = JSON.stringify([all.map((t) => [t.id, t.nav.entries.map((e) => [e.address, e.searchQuery]), t.nav.index]), activeId]);
     const structural = sig !== lastSig.current;
     lastSig.current = sig;
-    const t = setTimeout(() => { api.putNav(personId, nav).catch(() => {}); }, structural ? 0 : 300);
+    const body = all.map((t) => ({ id: t.id, entries: t.nav.entries, index: t.nav.index }));
+    const t = setTimeout(() => { api.putTabs(personId, body, activeId).catch(() => {}); }, structural ? 0 : 300);
     return () => clearTimeout(t);
-  }, [nav, personId, loadedFor]);
+  }, [nav, tabs, activeId, personId, loadedFor]);
 
   // ---- navigation actions ----
   const saveScrollNow = useCallback(() => {
@@ -139,6 +153,40 @@ export default function Browser() {
     setArrival((a) => ({ n: a.n + 1, via: type }));
   };
 
+  // ---- tab actions: switching and opening are not visits; each tab restores its own trail and scroll ----
+  const snapshotNow = (): NavState => {
+    const y = getScroll.current?.();
+    return y != null ? navReducer(navRef.current, { type: 'saveScroll', scrollY: Math.round(y) }) : navRef.current;
+  };
+  const show = (id: string, state: NavState) => {
+    setActiveId(id);
+    dispatch({ type: 'replace', state });
+    setArrival((a) => ({ n: a.n + 1, via: null }));
+  };
+  const switchTo = (id: string) => {
+    const target = tabs.find((t) => t.id === id);
+    if (!target || id === activeId) return;
+    const snap = snapshotNow();
+    setTabs((ts) => ts.map((t) => (t.id === activeId ? { ...t, nav: snap } : t)));
+    show(id, target.nav);
+  };
+  const newTab = () => {
+    if (tabs.length >= MAX_TABS) return setNotice(`You can have up to ${MAX_TABS} tabs.`);
+    const snap = snapshotNow();
+    const id = newTabId();
+    setTabs((ts) => [...ts.map((t) => (t.id === activeId ? { ...t, nav: snap } : t)), { id, nav: emptyNav }]);
+    show(id, emptyNav);
+    setTimeout(() => addrInput.current?.focus(), 0);
+  };
+  const closeTab = (id: string) => {
+    if (tabs.length <= 1) { const nid = newTabId(); setTabs([{ id: nid, nav: emptyNav }]); show(nid, emptyNav); return; } // always keep one tab
+    const i = tabs.findIndex((t) => t.id === id);
+    const rest = tabs.filter((t) => t.id !== id);
+    setTabs(rest);
+    setTitles((t) => { const { [id]: _gone, ...keep } = t; return keep; });
+    if (id === activeId) { const next = rest[Math.min(i, rest.length - 1)]; show(next.id, next.nav); }
+  };
+
   function submitAddress() {
     const r = parseAddress(draft);
     if (!r.ok) return setAddrError(r.error); // inline: no navigation, no visit
@@ -154,7 +202,17 @@ export default function Browser() {
 
   const person = people.find((p) => p.id === personId);
   const tabTitle = content.kind === 'site' ? content.title : content.kind === 'search' ? `Search: ${content.query}`
-    : content.kind === 'nowhere' ? 'Nowhere' : content.kind === 'loading' ? content.address : 'Start page';
+    : content.kind === 'nowhere' ? 'Nowhere' : content.kind === 'loading' ? content.address : 'New tab';
+  useEffect(() => {
+    if (activeId && (content.kind === 'site' || content.kind === 'search' || content.kind === 'nowhere' || content.kind === 'blank')) {
+      setTitles((t) => (t[activeId] === tabTitle ? t : { ...t, [activeId]: tabTitle }));
+    }
+  }, [activeId, content.kind, tabTitle]);
+  const labelFor = (t: TabSnap) => {
+    if (t.id === activeId) return tabTitle;
+    const e = t.nav.entries[t.nav.index];
+    return titles[t.id] ?? (e ? (isSearch(e.address) ? `Search: ${e.searchQuery ?? ''}` : e.address) : 'New tab');
+  };
 
   // Reload: fetch the current entry again. Not a new visit, nothing pushed, scroll position kept.
   const reload = useCallback(() => { saveScrollNow(); setArrival((a) => ({ n: a.n + 1, via: null })); }, [saveScrollNow]);
@@ -179,8 +237,19 @@ export default function Browser() {
 
   return (
     <div className="shell">
-      <div className="tabstrip" aria-hidden>
-        <div className="tab"><span className="tab-ico"><Icon name={content.kind === 'search' ? 'search' : 'page'} size={14} /></span><span className="tab-title">{tabTitle}</span></div>
+      <div className="tabstrip" role="tablist" aria-label="Tabs">
+        {tabs.map((t) => (
+          <div key={t.id} role="tab" aria-selected={t.id === activeId} tabIndex={0} title={labelFor(t)}
+            className={`tab ${t.id === activeId ? 'active' : ''}`}
+            onClick={() => switchTo(t.id)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchTo(t.id); } }}
+            onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}>
+            <span className="tab-ico"><Logo size={16} /></span>
+            <span className="tab-title">{labelFor(t)}</span>
+            <button className="tab-close" aria-label={`Close tab ${labelFor(t)}`} onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}><Icon name="close" size={12} /></button>
+          </div>
+        ))}
+        <button className="tab-new" aria-label="New tab" title="New tab" onClick={newTab}><Icon name="plus" size={16} /></button>
       </div>
       <div className="topbar">
         <IconButton label="Back (Alt+Left)" onClick={() => step('back')} disabled={!canBack(nav)}><Icon name="back" /></IconButton>
@@ -194,6 +263,7 @@ export default function Browser() {
         <Menu label="Menu" trigger={<Icon name="more" />}>
           {(close) => (
             <>
+              <MenuItem icon={<Icon name="plus" />} onClick={() => { newTab(); close(); }}>New tab</MenuItem>
               <MenuItem icon={<Icon name="publish" />} onClick={() => { setShowPublish(true); close(); }}>Publish a site</MenuItem>
               <MenuItem icon={<Icon name="history" />} checked={showHistory} onClick={() => { setShowHistory((v) => !v); close(); }}>History</MenuItem>
               <MenuDivider />
