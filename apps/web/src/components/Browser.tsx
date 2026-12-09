@@ -7,7 +7,7 @@ import {
 import { api } from '@/lib/api';
 import SitePane from './SitePane';
 import SearchResults from './SearchResults';
-import HistoryPanel from './HistoryPanel';
+import HistoryPage from './HistoryPage';
 import PublishDialog from './PublishDialog';
 import IconButton from './ui/IconButton';
 import SubmitInput from './ui/SubmitInput';
@@ -32,6 +32,7 @@ type Content =
   | { kind: 'site'; address: string; title: string; html: string; version: number; author: string; icon?: string; scrollY: number }
   | { kind: 'nowhere'; address: string }
   | { kind: 'search'; query: string; scrollY: number }
+  | { kind: 'history'; scrollY: number }
   | { kind: 'error'; message: string };
 
 const PERSON_KEY = 'smallweb.person';
@@ -39,6 +40,8 @@ const MAX_TABS = 12;
 type TabSnap = { id: string; nav: NavState };
 const newTabId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const isSearch = (a: string) => a.startsWith('search:');
+const HISTORY = 'history:'; // the History tab is an entry in the tab's trail, so Back and Forward work through it
+const isHistory = (a: string) => a === HISTORY;
 
 export default function Browser() {
   const [people, setPeople] = useState<Person[]>([]);
@@ -56,9 +59,7 @@ export default function Browser() {
   const [draft, setDraft] = useState('');
   const [addrError, setAddrError] = useState('');
   const [notice, setNotice] = useState('');
-  const [showHistory, setShowHistory] = useState(false);
   const [showPublish, setShowPublish] = useState(false);
-  const [visitTick, setVisitTick] = useState(0);
   const [fatal, setFatal] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [showAddPerson, setShowAddPerson] = useState(false);
@@ -84,7 +85,7 @@ export default function Browser() {
   useEffect(() => {
     if (!personId) return;
     localStorage.setItem(PERSON_KEY, personId);
-    setLoadedFor(null); setContent({ kind: 'blank' }); setShowHistory(false);
+    setLoadedFor(null); setContent({ kind: 'blank' });
     let live = true;
     api.getTabs(personId).then((r) => {
       if (!live) return;
@@ -105,6 +106,7 @@ export default function Browser() {
     const id = ++reqId.current;
     setNotice('');
     if (!entry) { setContent({ kind: 'blank' }); return; }
+    if (isHistory(entry.address)) { setContent({ kind: 'history', scrollY: entry.scrollY }); return; }
     if (isSearch(entry.address)) { setContent({ kind: 'search', query: entry.searchQuery ?? '', scrollY: entry.scrollY }); return; }
     setContent({ kind: 'loading', address: entry.address });
     api.site(entry.address).then(
@@ -116,14 +118,14 @@ export default function Browser() {
         ? { kind: 'site', address: r.s.address, title: r.s.title, html: r.s.html, version: r.s.version, author: r.s.authorName, icon: r.s.icon, scrollY: entry.scrollY }
         : { kind: 'nowhere', address: entry.address });
       // A visit is recorded only once the page has resolved, dead addresses included.
-      if (arrival.via) api.addVisit(personId, entry.address, arrival.via, r.ok).then(() => setVisitTick((t) => t + 1), () => {});
+      if (arrival.via) api.addVisit(personId, entry.address, arrival.via, r.ok).catch(() => {});
     }).catch((e) => id === reqId.current && setContent({ kind: 'error', message: e.message }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrival]);
 
   // ---- address bar always mirrors the current entry ----
   const cur = current(nav);
-  useEffect(() => { setDraft(cur ? (isSearch(cur.address) ? cur.searchQuery ?? '' : cur.address) : ''); setAddrError(''); }, [cur?.address, cur?.searchQuery, arrival.n]);
+  useEffect(() => { setDraft(cur ? (isHistory(cur.address) ? 'History' : isSearch(cur.address) ? cur.searchQuery ?? '' : cur.address) : ''); setAddrError(''); }, [cur?.address, cur?.searchQuery, arrival.n]);
 
   // ---- persist nav state: immediate when the stack changed, 300 ms debounce for scroll-only changes ----
   useEffect(() => {
@@ -171,13 +173,21 @@ export default function Browser() {
     setTabs((ts) => ts.map((t) => (t.id === activeId ? { ...t, nav: snap } : t)));
     show(id, target.nav);
   };
-  const newTab = () => {
+  const newTab = (start: NavState = emptyNav) => {
     if (tabs.length >= MAX_TABS) return setNotice(`You can have up to ${MAX_TABS} tabs.`);
     const snap = snapshotNow();
     const id = newTabId();
-    setTabs((ts) => [...ts.map((t) => (t.id === activeId ? { ...t, nav: snap } : t)), { id, nav: emptyNav }]);
-    show(id, emptyNav);
-    setTimeout(() => addrInput.current?.focus(), 0);
+    setTabs((ts) => [...ts.map((t) => (t.id === activeId ? { ...t, nav: snap } : t)), { id, nav: start }]);
+    show(id, start);
+    if (start === emptyNav) setTimeout(() => addrInput.current?.focus(), 0);
+  };
+  /** History opens in its own tab (like Chrome). If one is already open, switch to it instead of opening another. */
+  const openHistory = () => {
+    const showsHistory = (n: NavState) => n.entries[n.index]?.address === HISTORY;
+    if (showsHistory(nav)) return;
+    const existing = tabs.find((t) => t.id !== activeId && showsHistory(t.nav));
+    if (existing) return switchTo(existing.id);
+    newTab({ entries: [{ address: HISTORY, scrollY: 0 }], index: 0 });
   };
   const closeTab = (id: string) => {
     if (tabs.length <= 1) { const nid = newTabId(); setTabs([{ id: nid, nav: emptyNav }]); show(nid, emptyNav); return; } // always keep one tab
@@ -210,10 +220,10 @@ export default function Browser() {
   }
 
   const person = people.find((p) => p.id === personId);
-  const tabTitle = content.kind === 'site' ? content.title : content.kind === 'search' ? `Search: ${content.query}`
+  const tabTitle = content.kind === 'site' ? content.title : content.kind === 'history' ? 'History' : content.kind === 'search' ? `Search: ${content.query}`
     : content.kind === 'nowhere' ? 'Nowhere' : content.kind === 'loading' ? content.address : 'New tab';
   useEffect(() => {
-    if (activeId && (content.kind === 'site' || content.kind === 'search' || content.kind === 'nowhere' || content.kind === 'blank')) {
+    if (activeId && (content.kind === 'site' || content.kind === 'search' || content.kind === 'nowhere' || content.kind === 'blank' || content.kind === 'history')) {
       setTitles((t) => (t[activeId] === tabTitle ? t : { ...t, [activeId]: tabTitle }));
     }
   }, [activeId, content.kind, tabTitle]);
@@ -226,7 +236,7 @@ export default function Browser() {
   const labelFor = (t: TabSnap) => {
     if (t.id === activeId) return tabTitle;
     const e = t.nav.entries[t.nav.index];
-    return titles[t.id] ?? (e ? (isSearch(e.address) ? `Search: ${e.searchQuery ?? ''}` : e.address) : 'New tab');
+    return titles[t.id] ?? (e ? (isHistory(e.address) ? 'History' : isSearch(e.address) ? `Search: ${e.searchQuery ?? ''}` : e.address) : 'New tab');
   };
 
   // Reload: fetch the current entry again. Not a new visit, nothing pushed, scroll position kept.
@@ -259,18 +269,18 @@ export default function Browser() {
             onClick={() => switchTo(t.id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchTo(t.id); } }}
             onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}>
-            <span className="tab-ico"><SiteIcon icon={iconFor(t)} size={16} /></span>
+            <span className="tab-ico">{(t.id === activeId ? cur?.address : t.nav.entries[t.nav.index]?.address) === HISTORY ? <Icon name="history" size={16} /> : <SiteIcon icon={iconFor(t)} size={16} />}</span>
             <span className="tab-title">{labelFor(t)}</span>
             <button className="tab-close" aria-label={`Close tab ${labelFor(t)}`} onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}><Icon name="close" size={12} /></button>
           </div>
         ))}
-        <button className="tab-new" aria-label="New tab" title="New tab" onClick={newTab}><Icon name="plus" size={16} /></button>
+        <button className="tab-new" aria-label="New tab" title="New tab" onClick={() => newTab()}><Icon name="plus" size={16} /></button>
       </div>
       <div className="topbar">
         <IconButton label="Back (Alt+Left)" onClick={() => step('back')} disabled={!canBack(nav)}><Icon name="back" /></IconButton>
         <IconButton label="Forward (Alt+Right)" onClick={() => step('forward')} disabled={!canForward(nav)}><Icon name="forward" /></IconButton>
         <IconButton label="Reload (F5)" onClick={reload} disabled={!cur}><Icon name="reload" /></IconButton>
-        <SubmitInput className="addr" icon={<Icon name={cur && isSearch(cur.address) ? 'search' : 'globe'} size={16} />} inputRef={addrInput}
+        <SubmitInput className="addr" icon={<Icon name={cur && isHistory(cur.address) ? 'history' : cur && isSearch(cur.address) ? 'search' : 'globe'} size={16} />} inputRef={addrInput}
           label="Search or type an address" value={draft} onChange={setDraft} onSubmit={submitOmnibox} placeholder="Search the small web or type an address" spellCheck={false} />
         <ProfileMenu people={people} person={person} onSwitch={setPersonId} onAdd={() => setShowAddPerson(true)} onPicture={() => setShowPicture(true)} />
         <Menu label="Menu" trigger={<Icon name="more" />}>
@@ -278,7 +288,7 @@ export default function Browser() {
             <>
               <MenuItem icon={<Icon name="plus" />} onClick={() => { newTab(); close(); }}>New tab</MenuItem>
               <MenuItem icon={<Icon name="publish" />} onClick={() => { setShowPublish(true); close(); }}>Publish a site</MenuItem>
-              <MenuItem icon={<Icon name="history" />} checked={showHistory} onClick={() => { setShowHistory((v) => !v); close(); }}>History</MenuItem>
+              <MenuItem icon={<Icon name="history" />} onClick={() => { openHistory(); close(); }}>History</MenuItem>
               <MenuDivider />
               <MenuItem icon={<Icon name="gear" />} onClick={() => { setShowSettings(true); close(); }}>Customize</MenuItem>
               <MenuItem icon={<Icon name="plus" />} onClick={() => { setShowAddPerson(true); close(); }}>Add a person</MenuItem>
@@ -314,6 +324,17 @@ export default function Browser() {
               onBlockedLink={() => setNotice('External links are disabled on the small web.')}
             />
           )}
+          {content.kind === 'history' && personId && (
+            <HistoryPage
+              key={`history:${arrival.n}`}
+              personId={personId}
+              personName={person?.name ?? ''}
+              initialScroll={content.scrollY}
+              onOpen={(a) => go(a, 'history')}
+              onScroll={onScroll}
+              registerScroll={registerScroll}
+            />
+          )}
           {content.kind === 'search' && (
             <SearchResults
               key={`${content.query}:${arrival.n}`}
@@ -325,9 +346,6 @@ export default function Browser() {
             />
           )}
         </div>
-        {showHistory && personId && (
-          <HistoryPanel personId={personId} tick={visitTick} onClose={() => setShowHistory(false)} onOpen={(a) => go(a, 'history')} />
-        )}
       </div>
       <footer className="status">
         {content.kind === 'site' ? <>{content.title} · v{content.version} · by {content.author}</> : person ? `${person.name}` : ''}
