@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Module, Controller, Get, Post, Put, Param, Query, Body, HttpCode, NotFoundException,
-  BadRequestException, ForbiddenException, PayloadTooLargeException, Injectable, ValidationPipe } from '@nestjs/common';
+  BadRequestException, ConflictException, ForbiddenException, PayloadTooLargeException, Injectable, ValidationPipe } from '@nestjs/common';
 import { MongooseModule, InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { IsString, IsIn, IsBoolean, IsArray, IsInt, IsNotEmpty, MaxLength, ValidateNested, IsOptional, Min } from 'class-validator';
@@ -25,6 +25,10 @@ class PublishDto {
   @IsString() html: string;
 }
 class PreviewDto { @IsString() html: string; }
+class PersonDto {
+  @IsString() @IsNotEmpty() @MaxLength(30) name: string;
+  @IsIn(['browser', 'publisher', 'both']) role: string;
+}
 class VisitDto {
   @IsString() @IsNotEmpty() address: string;
   @IsIn(VIAS) via: string;
@@ -63,6 +67,17 @@ class ApiController {
   async listPeople() {
     const all = await this.people.find().sort({ name: 1 }).lean();
     return all.map((p) => ({ id: String(p._id), name: p.name, role: p.role }));
+  }
+
+  /** There are no accounts: adding a person just adds a name to pick from. Names are unique (case-insensitive). */
+  @Post('people')
+  async addPerson(@Body() b: PersonDto) {
+    const name = b.name.trim().split(/\s+/).join(' ');
+    if (!name) throw new BadRequestException({ error: 'Type a name.' });
+    const taken = await this.people.findOne({ name }).collation({ locale: 'en', strength: 2 }).lean();
+    if (taken) throw new ConflictException({ error: `"${taken.name}" already exists.` });
+    const p = await this.people.create({ name, role: b.role });
+    return { id: String(p._id), name: p.name, role: p.role };
   }
 
   @Get('sites/:address')
