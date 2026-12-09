@@ -1,0 +1,4 @@
+{ "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "dist", "rootDir": "src", "experimentalDecorators": true, "emitDecoratorMetadata": true, "strictPropertyInitialization": false },
+  "include": ["src"], "exclude": ["src/**/*.test.ts"],
+  "references": [{ "path": "../../packages/shared" }] }
