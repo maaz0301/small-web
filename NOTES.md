@@ -125,10 +125,17 @@ Reload fetches the current page again without adding a visit or a new back/forwa
 
 ## What is saved
 
-Saved in MongoDB (the `.mongo-data` folder, or the Docker volume): people, every published site and its versions, every visit
+Saved in MongoDB (the `.mongo-data` folder, or the Docker volume): people (and their pictures), every published site and its versions, every visit
 (history), and each person's tabs with their back/forward trails. These stay across restarts as long as that folder is kept.
 Saved in this browser only: the look (theme, accent, sizes) and who was last browsing. `.mongo-data` is not in git, and
 `npm run seed` replaces only the seeded visits: people and sites you added stay.
+
+## Profile pictures (beyond the brief, added on request)
+
+Profile menu, then "Change picture…". The picture is cropped to a centred square and shrunk to 128 px in the browser (`lib/image.ts`),
+then stored with the person (`PUT` and `DELETE /api/people/:id/avatar`). The server accepts only png, jpeg or webp and checks the
+file signature (not just the label), so SVG and anything that could carry script is refused. It must be under 60,000 characters.
+Pictures show on the toolbar avatar and in the person list. Published pages still cannot contain images: that rule is unchanged.
 
 ## Extras beyond the brief
 
