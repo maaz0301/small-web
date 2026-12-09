@@ -41,5 +41,9 @@ export class NavStateDoc {
   @Prop({ type: [{ address: String, scrollY: Number, searchQuery: String, _id: false }], default: [] })
   entries: { address: string; scrollY: number; searchQuery?: string }[];
   @Prop({ type: Number, required: true }) index: number;
+  /** Open tabs, each with its own back/forward trail. Absent on older data: then entries/index above are the only tab. */
+  @Prop({ type: [{ id: String, entries: [{ address: String, scrollY: Number, searchQuery: String, _id: false }], index: Number, _id: false }], default: undefined })
+  tabs?: { id: string; entries: { address: string; scrollY: number; searchQuery?: string }[]; index: number }[];
+  @Prop({ type: String }) active?: string;
 }
 export const NavStateSchema = SchemaFactory.createForClass(NavStateDoc);
