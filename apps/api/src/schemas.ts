@@ -5,6 +5,8 @@ import { Types } from 'mongoose';
 export class Person {
   @Prop({ type: String, required: true, unique: true }) name: string;
   @Prop({ type: String, required: true, enum: ['browser', 'publisher', 'both'] }) role: string;
+  /** Profile picture as a data URL (png, jpeg or webp, checked on upload). */
+  @Prop({ type: String }) avatar?: string;
 }
 export const PersonSchema = SchemaFactory.createForClass(Person);
 
