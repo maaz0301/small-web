@@ -87,7 +87,9 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 | `components/ui/SubmitInput.tsx` (one-field form) | Address bar, search box |
 | `components/ui/Modal.tsx` (dialog with title bar, Escape to close) | Publish, Customize, Add a person |
 | `components/ui/Segmented.tsx` (button group) | Customize, Add a person |
-| `components/ui/Avatar.tsx` (initial badge) | Top bar |
+| `components/ui/Avatar.tsx` (initial badge) | Profile menu |
+| `components/ui/Icon.tsx` (stroke icons) | Toolbar, menus, tab title |
+| `components/ui/Menu.tsx` (dropdown, items, divider) | Profile menu, three-dot menu |
 | `hooks/useScrollRegistration.ts` | Site pane and search results (report scroll position before leaving) |
 | `hooks/useDebounced.ts` | Search results scroll reporting |
 
@@ -103,6 +105,14 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 - **Validation fix:** each request body now names its DTO class explicitly (`valid(...)` in `apps/api/src/app.ts`). Before that,
   `npm run dev` (tsx) did not emit the type metadata Nest needs, so bad bodies reached the database and returned a 500
   instead of a 400. The tests did not show it because they use a different compiler.
+
+## Chrome-style layout
+
+The window follows the familiar browser layout: a grey frame with a tab-shaped title (it only shows the current page title,
+because tabs are out of scope), a toolbar with Back, Forward and Reload, a rounded address bar with an icon, a search box, a
+profile avatar menu (switch person, add a person) and a three-dot menu (Publish a site, History, Customize, Add a person).
+Shortcuts: `Alt+Left` and `Alt+Right` for back and forward, `F5` or `Ctrl+R` to reload, `Ctrl+L` to focus the address bar.
+Reload fetches the current page again without adding a visit or a new back/forward entry, and keeps the scroll position.
 
 ## Extras beyond the brief
 
