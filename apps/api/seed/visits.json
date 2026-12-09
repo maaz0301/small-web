@@ -1,0 +1,189 @@
+{
+  "baseTime": "2026-01-01T10:00:00Z",
+  "durationMinutes": 60,
+  "seed": 20260101,
+  "walks": [
+    {
+      "person": "Bilal",
+      "visits": 90,
+      "seed": 1,
+      "start": "tidepool.zz"
+    },
+    {
+      "person": "Chen",
+      "visits": 34,
+      "seed": 2,
+      "start": "salt-marsh.zz"
+    },
+    {
+      "person": "Amara",
+      "visits": 28,
+      "seed": 3,
+      "start": "lighthouse.zz"
+    },
+    {
+      "person": "Farah",
+      "visits": 26,
+      "seed": 4,
+      "start": "harbour-notes.zz"
+    }
+  ],
+  "scripted": [
+    {
+      "person": "Dana",
+      "note": "one long trail of 8 consecutive link visits, then a couple more",
+      "steps": [
+        [
+          "tidepool.zz",
+          "typed"
+        ],
+        [
+          "lighthouse.zz",
+          "link"
+        ],
+        [
+          "storm-diary.zz",
+          "link"
+        ],
+        [
+          "ferry-timetable.zz",
+          "link"
+        ],
+        [
+          "harbour-notes.zz",
+          "link"
+        ],
+        [
+          "net-menders.zz",
+          "link"
+        ],
+        [
+          "kelp-forest.zz",
+          "link"
+        ],
+        [
+          "sea-glass.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ]
+      ]
+    },
+    {
+      "person": "Eli",
+      "note": "repeat visits to two sites",
+      "steps": [
+        [
+          "tide-tables.zz",
+          "typed"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "ferry-timetable.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "typed"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "typed"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "salt-marsh.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "typed"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ],
+        [
+          "tide-tables.zz",
+          "link"
+        ],
+        [
+          "tidepool.zz",
+          "link"
+        ]
+      ]
+    }
+  ]
+}
