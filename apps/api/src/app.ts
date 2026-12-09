@@ -1,0 +1,209 @@
+import 'reflect-metadata';
+import { Module, Controller, Get, Post, Put, Param, Query, Body, HttpCode, NotFoundException,
+  BadRequestException, ForbiddenException, PayloadTooLargeException, Injectable, ValidationPipe } from '@nestjs/common';
+import { MongooseModule, InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { IsString, IsIn, IsBoolean, IsArray, IsInt, IsNotEmpty, MaxLength, ValidateNested, IsOptional, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { parseAddress, VIAS } from '@small-web/shared';
+import { Person, PersonSchema, SiteDoc, SiteSchema, VisitDoc, VisitSchema, NavStateDoc, NavStateSchema } from './schemas';
+import { preparePage } from './publish';
+import { renderDocument } from './sanitize';
+
+export const MAX_HTML_BYTES = 200 * 1024;
+
+function oid(id: string): Types.ObjectId {
+  if (!Types.ObjectId.isValid(id)) throw new NotFoundException({ error: 'unknown person' });
+  return new Types.ObjectId(id);
+}
+
+// ---------- DTOs ----------
+class PublishDto {
+  @IsString() personId: string;
+  @IsString() @IsNotEmpty() address: string;
+  @IsString() @MaxLength(120) title: string;
+  @IsString() html: string;
+}
+class PreviewDto { @IsString() html: string; }
+class VisitDto {
+  @IsString() @IsNotEmpty() address: string;
+  @IsIn(VIAS) via: string;
+  @IsBoolean() found: boolean;
+}
+class EntryDto {
+  @IsString() address: string;
+  @IsInt() @Min(0) scrollY: number;
+  @IsOptional() @IsString() searchQuery?: string;
+}
+class NavDto {
+  @IsArray() @ValidateNested({ each: true }) @Type(() => EntryDto) entries: EntryDto[];
+  @IsInt() index: number;
+}
+
+// ---------- Controllers ----------
+@Controller()
+class ApiController {
+  constructor(
+    @InjectModel(Person.name) private people: Model<Person>,
+    @InjectModel(SiteDoc.name) private sites: Model<SiteDoc>,
+    @InjectModel(VisitDoc.name) private visits: Model<VisitDoc>,
+    @InjectModel(NavStateDoc.name) private navs: Model<NavStateDoc>,
+  ) {}
+
+  private async latest(address: string) {
+    return this.sites.findOne({ address }).sort({ version: -1 }).lean();
+  }
+  private async person(id: string) {
+    const p = await this.people.findById(oid(id)).lean();
+    if (!p) throw new NotFoundException({ error: 'unknown person' });
+    return p;
+  }
+
+  @Get('people')
+  async listPeople() {
+    const all = await this.people.find().sort({ name: 1 }).lean();
+    return all.map((p) => ({ id: String(p._id), name: p.name, role: p.role }));
+  }
+
+  @Get('sites/:address')
+  async getSite(@Param('address') raw: string) {
+    const a = parseAddress(raw);
+    if (!a.ok) throw new NotFoundException({ error: 'nowhere', address: raw });
+    const s = await this.latest(a.address);
+    if (!s) throw new NotFoundException({ error: 'nowhere', address: a.address });
+    const author = await this.people.findById(s.authorId).lean();
+    return { address: s.address, title: s.title, html: renderDocument(s.html), authorName: author?.name ?? 'unknown', version: s.version };
+  }
+
+  @Get('sites')
+  async sitesBy(@Query('authorId') authorId?: string) {
+    const match = authorId ? { authorId: oid(authorId) } : {};
+    const rows = await this.sites.aggregate([
+      { $match: match }, { $sort: { version: -1 } },
+      { $group: { _id: '$address', title: { $first: '$title' }, version: { $first: '$version' } } },
+      { $sort: { _id: 1 } },
+    ]);
+    return rows.map((r) => ({ address: r._id, title: r.title, version: r.version }));
+  }
+
+  @Post('sites/preview')
+  @HttpCode(200)
+  preview(@Body() b: PreviewDto) {
+    if (Buffer.byteLength(b.html) > MAX_HTML_BYTES) throw new PayloadTooLargeException({ error: 'html over 200 KB' });
+    return { html: renderDocument(preparePage(b.html).html) };
+  }
+
+  @Post('sites')
+  async publish(@Body() b: PublishDto) {
+    const a = parseAddress(b.address);
+    if (!a.ok) throw new BadRequestException({ error: a.error });
+    if (!b.html.trim()) throw new BadRequestException({ error: 'html is empty' });
+    if (Buffer.byteLength(b.html) > MAX_HTML_BYTES) throw new PayloadTooLargeException({ error: 'html over 200 KB' });
+    const p = await this.person(b.personId);
+    if (p.role === 'browser') throw new ForbiddenException({ error: `${p.name} is not a publisher` });
+    const page = preparePage(b.html);
+    if (!page.text) throw new BadRequestException({ error: 'page has no visible text after sanitising' });
+    // Edits add a version; reads take the highest. (No optimistic concurrency: deliberately out of scope.)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const prev = await this.latest(a.address);
+      try {
+        await this.sites.create({
+          address: a.address, title: b.title.trim() || a.address, html: page.html, text: page.text,
+          links: page.links, authorId: p._id, version: (prev?.version ?? 0) + 1, createdAt: new Date(),
+        });
+        return { address: a.address, version: (prev?.version ?? 0) + 1 };
+      } catch (e: any) {
+        if (e?.code !== 11000) throw e; // lost a race on {address, version}: retry
+      }
+    }
+    throw new BadRequestException({ error: 'could not publish, try again' });
+  }
+
+  @Get('search')
+  async search(@Query('q') q = '', @Query('limit') limit = '20') {
+    const query = q.trim();
+    if (query.length < 2) return [];
+    const lim = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 50);
+    const hits = await this.sites
+      .find({ $text: { $search: query } }, { score: { $meta: 'textScore' }, address: 1, title: 1, text: 1, version: 1 })
+      .sort({ score: { $meta: 'textScore' } }).limit(200).lean();
+    const addrs = [...new Set(hits.map((h) => h.address))];
+    const maxes = await this.sites.aggregate([{ $match: { address: { $in: addrs } } }, { $group: { _id: '$address', v: { $max: '$version' } } }]);
+    const latest = new Map(maxes.map((m) => [m._id as string, m.v as number]));
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return hits.filter((h) => latest.get(h.address) === h.version).slice(0, lim).map((h) => ({
+      address: h.address, title: h.title, snippet: snippet(h.text, terms), score: (h as any).score as number,
+    }));
+  }
+
+  @Get('people/:id/nav')
+  async getNav(@Param('id') id: string) {
+    await this.person(id);
+    const n = await this.navs.findOne({ personId: oid(id) }).lean();
+    return n ? { entries: n.entries, index: n.index } : { entries: [], index: -1 };
+  }
+
+  @Put('people/:id/nav')
+  @HttpCode(204)
+  async putNav(@Param('id') id: string, @Body() b: NavDto) {
+    await this.person(id);
+    if (b.index < -1 || b.index >= Math.max(b.entries.length, 0) && !(b.entries.length === 0 && b.index === -1))
+      throw new BadRequestException({ error: 'index out of range' });
+    const entries = b.entries.map((e) => ({ address: e.address, scrollY: e.scrollY, ...(e.searchQuery !== undefined && { searchQuery: e.searchQuery }) }));
+    await this.navs.updateOne({ personId: oid(id) }, { $set: { entries, index: b.index } }, { upsert: true });
+  }
+
+  @Post('people/:id/visits')
+  @HttpCode(201)
+  async addVisit(@Param('id') id: string, @Body() b: VisitDto) {
+    await this.person(id);
+    await this.visits.create({ personId: oid(id), address: b.address, via: b.via, found: b.found, at: new Date(), seed: false });
+  }
+
+  @Get('people/:id/visits')
+  async history(@Param('id') id: string, @Query('before') before?: string, @Query('limit') limit = '50') {
+    await this.person(id);
+    const lim = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const filter: any = { personId: oid(id) };
+    if (before) {
+      const d = new Date(before);
+      if (isNaN(+d)) throw new BadRequestException({ error: 'bad cursor' });
+      filter.at = { $lt: d };
+    }
+    const rows = await this.visits.find(filter).sort({ at: -1, _id: -1 }).limit(lim + 1).lean();
+    const page = rows.slice(0, lim);
+    return {
+      items: page.map((v) => ({ address: v.address, at: v.at.toISOString(), via: v.via, found: v.found })),
+      nextBefore: rows.length > lim ? page[page.length - 1].at.toISOString() : null,
+    };
+  }
+}
+
+/** ~160 chars around the first match. Returned as plain text; the client never renders it as HTML. */
+export function snippet(text: string, terms: string[]): string {
+  const lower = text.toLowerCase();
+  let at = -1;
+  for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  if (at < 0) return text.slice(0, 160);
+  const start = Math.max(0, at - 60);
+  return (start > 0 ? '…' : '') + text.slice(start, start + 160) + (start + 160 < text.length ? '…' : '');
+}
+
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Person.name, schema: PersonSchema }, { name: SiteDoc.name, schema: SiteSchema },
+      { name: VisitDoc.name, schema: VisitSchema }, { name: NavStateDoc.name, schema: NavStateSchema },
+    ]),
+  ],
+  controllers: [ApiController],
+})
+class FeatureModule {}
+
+export function appModule(uri: string) {
+  @Module({ imports: [MongooseModule.forRoot(uri), FeatureModule] })
+  class AppModule {}
+  return AppModule;
+}
+
+export const validationPipe = () => new ValidationPipe({ whitelist: true, transform: true });
