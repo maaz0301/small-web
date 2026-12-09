@@ -27,6 +27,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const api = {
   people: () => call<Person[]>('/people'),
+  addPerson: (name: string, role: Person['role']) => call<Person>('/people', json('POST', { name, role })),
+  sites: () => call<{ address: string; title: string; version: number }[]>('/sites'),
   site: (address: string) => call<Site>(`/sites/${encodeURIComponent(address)}`),
   search: (q: string) => call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
   getNav: (id: string) => call<NavState>(`/people/${id}/nav`),
