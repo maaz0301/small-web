@@ -30,7 +30,7 @@ export const api = {
   addPerson: (name: string, role: Person['role']) => call<Person>('/people', json('POST', { name, role })),
   setAvatar: (id: string, image: string) => call<null>(`/people/${id}/avatar`, json('PUT', { image })),
   clearAvatar: (id: string) => call<null>(`/people/${id}/avatar`, { method: 'DELETE' }),
-  sites: () => call<{ address: string; title: string; version: number }[]>('/sites'),
+  sites: () => call<{ address: string; title: string; version: number; icon?: string }[]>('/sites'),
   site: (address: string) => call<Site>(`/sites/${encodeURIComponent(address)}`),
   search: (q: string) => call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
   getNav: (id: string) => call<NavState>(`/people/${id}/nav`),
@@ -43,6 +43,6 @@ export const api = {
   visits: (id: string, before?: string | null) =>
     call<VisitPage>(`/people/${id}/visits?limit=40${before ? `&before=${encodeURIComponent(before)}` : ''}`),
   preview: (html: string) => call<{ html: string }>('/sites/preview', json('POST', { html })),
-  publish: (b: { personId: string; address: string; title: string; html: string }) =>
+  publish: (b: { personId: string; address: string; title: string; html: string; icon?: string }) =>
     call<{ address: string; version: number }>('/sites', json('POST', b)),
 };
