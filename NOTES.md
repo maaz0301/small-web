@@ -88,7 +88,8 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 | `components/ui/Modal.tsx` (dialog with title bar, Escape to close) | Publish, Customize, Add a person |
 | `components/ui/Segmented.tsx` (button group) | Customize, Add a person |
 | `components/ui/Avatar.tsx` (initial badge) | Profile menu |
-| `components/ui/Icon.tsx` (stroke icons) | Toolbar, menus, tab title |
+| `components/ui/Icon.tsx` (stroke icons) | Toolbar, menus, tab strip |
+| `components/ui/Logo.tsx` (app mark) | Tabs |
 | `components/ui/Menu.tsx` (dropdown, items, divider) | Profile menu, three-dot menu |
 | `hooks/useScrollRegistration.ts` | Site pane and search results (report scroll position before leaving) |
 | `hooks/useDebounced.ts` | Search results scroll reporting |
@@ -108,11 +109,26 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 
 ## Chrome-style layout
 
-The window follows the familiar browser layout: a grey frame with a tab-shaped title (it only shows the current page title,
-because tabs are out of scope), a toolbar with Back, Forward and Reload, a rounded address bar with an icon, a search box, a
+The window follows the familiar browser layout: a grey frame with a tab strip, a toolbar with Back, Forward and Reload, a rounded address bar with an icon, a search box, a
 profile avatar menu (switch person, add a person) and a three-dot menu (Publish a site, History, Customize, Add a person).
 Shortcuts: `Alt+Left` and `Alt+Right` for back and forward, `F5` or `Ctrl+R` to reload, `Ctrl+L` to focus the address bar.
 Reload fetches the current page again without adding a visit or a new back/forward entry, and keeps the scroll position.
+
+## Tabs and icon
+
+- **Tabs (beyond the brief, added on request):** the `+` in the tab strip or "New tab" in the three-dot menu opens another tab.
+  Each tab has its own back/forward trail and scroll positions. Switching, opening and closing tabs are not visits. Closing the
+  last tab leaves one blank tab. Middle-click closes a tab. Up to 12 tabs. Tabs are saved per person on the server
+  (`GET` and `PUT /api/people/:id/tabs`), so they come back after a reload. Older data (one trail, no tabs) loads as a single tab.
+- **Icon:** `apps/web/src/app/icon.svg` is the favicon (three linked pages). The same mark (`components/ui/Logo.tsx`, follows the
+  accent colour) shows on each tab.
+
+## What is saved
+
+Saved in MongoDB (the `.mongo-data` folder, or the Docker volume): people, every published site and its versions, every visit
+(history), and each person's tabs with their back/forward trails. These stay across restarts as long as that folder is kept.
+Saved in this browser only: the look (theme, accent, sizes) and who was last browsing. `.mongo-data` is not in git, and
+`npm run seed` replaces only the seeded visits: people and sites you added stay.
 
 ## Extras beyond the brief
 
