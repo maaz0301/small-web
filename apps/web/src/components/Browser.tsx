@@ -13,6 +13,11 @@ import IconButton from './ui/IconButton';
 import SubmitInput from './ui/SubmitInput';
 import PersonSelect from './ui/PersonSelect';
 import Message from './ui/Message';
+import Avatar from './ui/Avatar';
+import StartPage from './StartPage';
+import SettingsPanel from './SettingsPanel';
+import AddPersonDialog from './AddPersonDialog';
+import { useSettings } from '@/hooks/useSettings';
 
 // The shared reducer stays pure; 'replace' only exists here, to load a person's saved state.
 type UiAction = Action | { type: 'replace'; state: NavState };
@@ -45,6 +50,9 @@ export default function Browser() {
   const [showPublish, setShowPublish] = useState(false);
   const [visitTick, setVisitTick] = useState(0);
   const [fatal, setFatal] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAddPerson, setShowAddPerson] = useState(false);
+  const { settings, update: updateSettings, reset: resetSettings } = useSettings();
 
   const navRef = useRef(nav); navRef.current = nav;
   const getScroll = useRef<(() => number) | null>(null);
@@ -157,16 +165,19 @@ export default function Browser() {
         <SubmitInput className="search" label="Search" value={searchDraft} onChange={setSearchDraft} onSubmit={submitSearch} placeholder="Search the small web" />
         <button onClick={() => setShowPublish(true)}>Publish</button>
         <button onClick={() => setShowHistory((v) => !v)} aria-pressed={showHistory}>History</button>
-        <label className="who">Browsing as
+        <IconButton label="Customize" onClick={() => setShowSettings(true)}>⚙</IconButton>
+        <div className="who">
+          {person && <Avatar name={person.name} />}
           <PersonSelect label="Who is browsing" people={people} value={personId} onChange={setPersonId} />
-        </label>
+          <IconButton label="Add a person" onClick={() => setShowAddPerson(true)}>+</IconButton>
+        </div>
       </div>
       {(addrError || hint) && <div className="bar-msg err" role="alert">{addrError || hint}</div>}
       {notice && <div className="bar-msg">{notice}</div>}
 
       <div className="main">
         <div className="pane">
-          {content.kind === 'blank' && <div className="center muted">{loadedFor ? <>Type an address like <code>tidepool.zz</code> to begin.</> : 'Loading…'}</div>}
+          {content.kind === 'blank' && (loadedFor ? <StartPage onOpen={(a) => go(a, 'typed')} /> : <div className="center muted">Loading…</div>)}
           {content.kind === 'loading' && <div className="center muted">Loading {content.address}…</div>}
           {content.kind === 'error' && <div className="center err">{content.message}</div>}
           {content.kind === 'nowhere' && (
@@ -181,6 +192,7 @@ export default function Browser() {
               key={`${content.address}:${arrival.n}`}
               html={content.html}
               title={content.title}
+              zoom={settings.pageZoom}
               initialScroll={content.scrollY}
               onLink={(a) => go(a, 'link')}
               onScroll={onScroll}
@@ -208,6 +220,13 @@ export default function Browser() {
         <span className="muted"> · {nav.entries.length ? `page ${nav.index + 1} of ${nav.entries.length}` : 'no pages'}</span>
       </footer>
 
+      {showSettings && <SettingsPanel settings={settings} onChange={updateSettings} onReset={resetSettings} onClose={() => setShowSettings(false)} />}
+      {showAddPerson && (
+        <AddPersonDialog
+          onClose={() => setShowAddPerson(false)}
+          onAdded={(p) => { setPeople((l) => [...l, p].sort((x, y) => x.name.localeCompare(y.name))); setPersonId(p.id); setShowAddPerson(false); }}
+        />
+      )}
       {showPublish && (
         <PublishDialog
           people={people}
