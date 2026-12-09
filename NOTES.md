@@ -104,6 +104,10 @@ Following the brief's scope: no login or accounts, no tabs, bookmarks, images or
 out: protection against two people editing the same page at once (the last edit wins), server-side
 rendering of site pages, and paging through search results.
 
+## Portfolio page
+
+`portfolio/index.html` is a standalone, self-contained showcase page for this project (no build step). Open the file in a browser to view it.
+
 ## Assessment checklist
 
 Every item from the brief, with where it lives.
