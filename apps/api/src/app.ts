@@ -3,7 +3,7 @@ import { Module, Controller, Get, Post, Put, Param, Query, Body, HttpCode, NotFo
   BadRequestException, ConflictException, ForbiddenException, PayloadTooLargeException, Injectable, ValidationPipe } from '@nestjs/common';
 import { MongooseModule, InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { IsString, IsIn, IsBoolean, IsArray, IsInt, IsNotEmpty, MaxLength, ValidateNested, IsOptional, Min } from 'class-validator';
+import { IsString, IsIn, IsBoolean, IsArray, IsInt, IsNotEmpty, MaxLength, ArrayMaxSize, ArrayMinSize, ValidateNested, IsOptional, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { parseAddress, VIAS } from '@small-web/shared';
 import { Person, PersonSchema, SiteDoc, SiteSchema, VisitDoc, VisitSchema, NavStateDoc, NavStateSchema } from './schemas';
@@ -49,6 +49,19 @@ class NavDto {
   @IsArray() @ValidateNested({ each: true }) @Type(() => EntryDto) entries: EntryDto[];
   @IsInt() index: number;
 }
+export const MAX_TABS = 12;
+class TabDto {
+  @IsString() @IsNotEmpty() @MaxLength(40) id: string;
+  @IsArray() @ValidateNested({ each: true }) @Type(() => EntryDto) entries: EntryDto[];
+  @IsInt() index: number;
+}
+class TabsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(MAX_TABS) @ValidateNested({ each: true }) @Type(() => TabDto) tabs: TabDto[];
+  @IsString() active: string;
+}
+/** A trail is valid when index points at an entry, or is -1 for an empty trail. */
+const badIndex = (entries: unknown[], index: number) => index < -1 || (entries.length === 0 ? index !== -1 : index >= entries.length);
+const cleanEntries = (es: EntryDto[]) => es.map((e) => ({ address: e.address, scrollY: e.scrollY, ...(e.searchQuery !== undefined && { searchQuery: e.searchQuery }) }));
 
 // ---------- Controllers ----------
 @Controller()
@@ -168,10 +181,30 @@ class ApiController {
   @HttpCode(204)
   async putNav(@Param('id') id: string, @Body(valid(NavDto)) b: NavDto) {
     await this.person(id);
-    if (b.index < -1 || b.index >= Math.max(b.entries.length, 0) && !(b.entries.length === 0 && b.index === -1))
-      throw new BadRequestException({ error: 'index out of range' });
-    const entries = b.entries.map((e) => ({ address: e.address, scrollY: e.scrollY, ...(e.searchQuery !== undefined && { searchQuery: e.searchQuery }) }));
-    await this.navs.updateOne({ personId: oid(id) }, { $set: { entries, index: b.index } }, { upsert: true });
+    if (badIndex(b.entries, b.index)) throw new BadRequestException({ error: 'index out of range' });
+    await this.navs.updateOne({ personId: oid(id) }, { $set: { entries: cleanEntries(b.entries), index: b.index } }, { upsert: true });
+  }
+
+  /** Open tabs for a person. Older data (one trail, no tabs) comes back as a single tab. */
+  @Get('people/:id/tabs')
+  async getTabs(@Param('id') id: string) {
+    await this.person(id);
+    const n = await this.navs.findOne({ personId: oid(id) }).lean();
+    if (n?.tabs?.length) return { tabs: n.tabs, active: n.tabs.some((t) => t.id === n.active) ? n.active : n.tabs[0].id };
+    return { tabs: [{ id: 't1', entries: n?.entries ?? [], index: n?.index ?? -1 }], active: 't1' };
+  }
+
+  @Put('people/:id/tabs')
+  @HttpCode(204)
+  async putTabs(@Param('id') id: string, @Body(valid(TabsDto)) b: TabsDto) {
+    await this.person(id);
+    if (new Set(b.tabs.map((t) => t.id)).size !== b.tabs.length) throw new BadRequestException({ error: 'duplicate tab id' });
+    const act = b.tabs.find((t) => t.id === b.active);
+    if (!act) throw new BadRequestException({ error: 'active tab is not one of the tabs' });
+    if (b.tabs.some((t) => badIndex(t.entries, t.index))) throw new BadRequestException({ error: 'index out of range' });
+    const tabs = b.tabs.map((t) => ({ id: t.id, entries: cleanEntries(t.entries), index: t.index }));
+    // entries/index mirror the active tab so the older /nav endpoints still describe where the person is.
+    await this.navs.updateOne({ personId: oid(id) }, { $set: { tabs, active: b.active, entries: cleanEntries(act.entries), index: act.index } }, { upsert: true });
   }
 
   @Post('people/:id/visits')
