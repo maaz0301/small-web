@@ -13,7 +13,7 @@ import IconButton from './ui/IconButton';
 import SubmitInput from './ui/SubmitInput';
 import Message from './ui/Message';
 import Icon from './ui/Icon';
-import Logo from './ui/Logo';
+import SiteIcon from './ui/SiteIcon';
 import Menu, { MenuItem, MenuDivider } from './ui/Menu';
 import ProfileMenu from './ProfileMenu';
 import StartPage from './StartPage';
@@ -29,7 +29,7 @@ const uiReducer = (s: NavState, a: UiAction): NavState => (a.type === 'replace' 
 type Content =
   | { kind: 'blank' }
   | { kind: 'loading'; address: string }
-  | { kind: 'site'; address: string; title: string; html: string; version: number; author: string; scrollY: number }
+  | { kind: 'site'; address: string; title: string; html: string; version: number; author: string; icon?: string; scrollY: number }
   | { kind: 'nowhere'; address: string }
   | { kind: 'search'; query: string; scrollY: number }
   | { kind: 'error'; message: string };
@@ -50,6 +50,7 @@ export default function Browser() {
   const [tabs, setTabs] = useState<TabSnap[]>([]);
   const [activeId, setActiveId] = useState('');
   const [titles, setTitles] = useState<Record<string, string>>({});
+  const [tabIcons, setTabIcons] = useState<Record<string, string | undefined>>({});
   const [content, setContent] = useState<Content>({ kind: 'blank' });
   const [arrival, setArrival] = useState<{ n: number; via: Via | null }>({ n: 0, via: null });
   const [draft, setDraft] = useState('');
@@ -112,7 +113,7 @@ export default function Browser() {
     ).then((r) => {
       if (id !== reqId.current) return; // a newer navigation superseded this one
       setContent(r.ok
-        ? { kind: 'site', address: r.s.address, title: r.s.title, html: r.s.html, version: r.s.version, author: r.s.authorName, scrollY: entry.scrollY }
+        ? { kind: 'site', address: r.s.address, title: r.s.title, html: r.s.html, version: r.s.version, author: r.s.authorName, icon: r.s.icon, scrollY: entry.scrollY }
         : { kind: 'nowhere', address: entry.address });
       // A visit is recorded only once the page has resolved, dead addresses included.
       if (arrival.via) api.addVisit(personId, entry.address, arrival.via, r.ok).then(() => setVisitTick((t) => t + 1), () => {});
@@ -216,6 +217,12 @@ export default function Browser() {
       setTitles((t) => (t[activeId] === tabTitle ? t : { ...t, [activeId]: tabTitle }));
     }
   }, [activeId, content.kind, tabTitle]);
+  useEffect(() => {
+    if (!activeId || content.kind === 'loading') return;
+    const icon = content.kind === 'site' ? content.icon : undefined;
+    setTabIcons((t) => (t[activeId] === icon ? t : { ...t, [activeId]: icon }));
+  }, [activeId, content]);
+  const iconFor = (t: TabSnap) => (t.id === activeId ? (content.kind === 'site' ? content.icon : undefined) : tabIcons[t.id]);
   const labelFor = (t: TabSnap) => {
     if (t.id === activeId) return tabTitle;
     const e = t.nav.entries[t.nav.index];
@@ -252,7 +259,7 @@ export default function Browser() {
             onClick={() => switchTo(t.id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); switchTo(t.id); } }}
             onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}>
-            <span className="tab-ico"><Logo size={16} /></span>
+            <span className="tab-ico"><SiteIcon icon={iconFor(t)} size={16} /></span>
             <span className="tab-title">{labelFor(t)}</span>
             <button className="tab-close" aria-label={`Close tab ${labelFor(t)}`} onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}><Icon name="close" size={12} /></button>
           </div>
