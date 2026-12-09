@@ -4,6 +4,7 @@ import type { Visit } from '@small-web/shared';
 import { api } from '@/lib/api';
 import PanelHeader from './ui/PanelHeader';
 import Message from './ui/Message';
+import SiteIcon from './ui/SiteIcon';
 
 interface Props { personId: string; tick: number; onOpen: (address: string) => void; onClose: () => void }
 
@@ -12,6 +13,8 @@ export default function HistoryPanel({ personId, tick, onOpen, onClose }: Props)
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [icons, setIcons] = useState<Record<string, string | undefined>>({});
+  useEffect(() => { api.sites().then((l) => setIcons(Object.fromEntries(l.map((s) => [s.address, s.icon]))), () => {}); }, [tick]);
 
   const load = useCallback(async (before?: string | null, replace = false) => {
     setBusy(true);
@@ -35,7 +38,7 @@ export default function HistoryPanel({ personId, tick, onOpen, onClose }: Props)
         {!error && items.length === 0 && !busy && <Message className="pad">No history yet.</Message>}
         {items.map((v, i) => (
           <button key={v.at + v.address + i} className={`h-row ${v.found ? '' : 'dead'}`} onClick={() => onOpen(v.address)}>
-            <span className="h-addr">{v.address}{!v.found && ' (nowhere)'}</span>
+            <span className="h-addr"><SiteIcon icon={icons[v.address]} size={14} /> {v.address}{!v.found && ' (nowhere)'}</span>
             <span className="h-meta">
               <span className={`via via-${v.via}`}>{v.via}</span>
               {new Date(v.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}

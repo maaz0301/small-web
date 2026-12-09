@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SearchHit } from '@small-web/shared';
 import { api } from '@/lib/api';
 import Message from './ui/Message';
+import SiteIcon from './ui/SiteIcon';
 import { useDebouncedCallback } from '@/hooks/useDebounced';
 import { useScrollRegistration } from '@/hooks/useScrollRegistration';
 
@@ -50,7 +51,7 @@ export default function SearchResults({ query, initialScroll, onOpen, onScroll, 
         {hits?.map((h) => (
           <li key={h.address}>
             <button className="hit" onClick={() => onOpen(h.address)}>
-              <span className="hit-title">{h.title}</span>
+              <span className="hit-title"><SiteIcon icon={h.icon} size={16} /> {h.title}</span>
               <span className="hit-addr">{h.address}</span>
               <span className="hit-snippet">{h.snippet}</span>
             </button>

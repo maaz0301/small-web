@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import SiteIcon from './ui/SiteIcon';
 
 /** Shown when nothing is open yet: every site on the small web, one click away. */
 export default function StartPage({ onOpen }: { onOpen: (address: string) => void }) {
-  const [sites, setSites] = useState<{ address: string; title: string }[] | null>(null);
+  const [sites, setSites] = useState<{ address: string; title: string; icon?: string }[] | null>(null);
   useEffect(() => { api.sites().then(setSites, () => setSites([])); }, []);
   return (
     <div className="start">
@@ -13,7 +14,7 @@ export default function StartPage({ onOpen }: { onOpen: (address: string) => voi
       <div className="start-grid">
         {sites?.map((s) => (
           <button key={s.address} className="start-card" onClick={() => onOpen(s.address)}>
-            <span className="start-title">{s.title}</span>
+            <span className="start-title"><SiteIcon icon={s.icon} size={18} /> {s.title}</span>
             <span className="start-addr">{s.address}</span>
           </button>
         ))}
