@@ -52,6 +52,12 @@ p.muted, p.err { margin: .3em 0; }
 .tab.active::before { left: -10px; --cx: 0; } .tab.active::after { right: -10px; --cx: 100%; }
 .tab:not(.active)::after { content: ''; position: absolute; right: -1px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.site-icon { display: inline-grid; place-items: center; line-height: 1; vertical-align: -.12em; flex: none; }
+.icon-picker { display: grid; gap: 8px; }
+.icon-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.icon-presets button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; border-radius: 8px; color: var(--muted); }
+.icon-presets button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+.icon-input { max-width: 160px; }
 .tab-ico { display: grid; place-items: center; flex: none; }
 .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-close { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
