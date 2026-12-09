@@ -1,0 +1,99 @@
+import 'reflect-metadata';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { json } from 'express';
+import request from 'supertest';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { appModule, validationPipe } from './app';
+import { Person } from './schemas';
+
+let mongo: MongoMemoryServer; let app: any; let http: any;
+let amara: string; let bilal: string;
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  const mod = await Test.createTestingModule({ imports: [appModule(mongo.getUri('t'))] }).compile();
+  app = mod.createNestApplication({ bodyParser: false });
+  app.use(json({ limit: '1mb' }));
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(validationPipe());
+  await app.init();
+  http = app.getHttpServer();
+  const conn: any = app.get(getConnectionToken());
+  const People = conn.model(Person.name);
+  await People.init();
+  amara = String((await People.create({ name: 'Amara', role: 'both' }))._id);
+  bilal = String((await People.create({ name: 'Bilal', role: 'browser' }))._id);
+  await conn.collection('sites').createIndex({ title: 'text', text: 'text' }, { weights: { title: 5, text: 1 }, name: 'site_text' });
+});
+afterAll(async () => { await app?.close(); await mongo?.stop(); });
+
+const publish = (b: object) => request(http).post('/api/sites').send(b);
+
+describe('sites', () => {
+  it('missing address is 404 nowhere, invalid too', async () => {
+    const r = await request(http).get('/api/sites/old-pier.zz');
+    expect(r.status).toBe(404); expect(r.body.error).toBe('nowhere');
+    expect((await request(http).get('/api/sites/not%20valid')).status).toBe(404);
+  });
+  it('publish then read normalises the address; v2 replaces v1', async () => {
+    const r1 = await publish({ personId: amara, address: 'TidePool', title: 'Tide', html: '<h1>Tide</h1><p>quartz</p>' });
+    expect(r1.status).toBe(201); expect(r1.body).toEqual({ address: 'tidepool.zz', version: 1 });
+    const r2 = await publish({ personId: amara, address: 'tidepool.zz', title: 'Tide', html: '<h1>Tide</h1><p>granite</p>' });
+    expect(r2.body.version).toBe(2);
+    const g = await request(http).get('/api/sites/tidepool.zz');
+    expect(g.body.version).toBe(2); expect(g.body.html).toContain('granite'); expect(g.body.authorName).toBe('Amara');
+  });
+  it('rejects bad address, empty html, non-publisher, oversize', async () => {
+    expect((await publish({ personId: amara, address: 'https://evil.com', title: 't', html: '<p>x</p>' })).status).toBe(400);
+    expect((await publish({ personId: amara, address: 'ok', title: 't', html: '   ' })).status).toBe(400);
+    expect((await publish({ personId: bilal, address: 'ok', title: 't', html: '<p>x</p>' })).status).toBe(403);
+    expect((await publish({ personId: amara, address: 'big', title: 't', html: '<p>' + 'a'.repeat(201 * 1024) + '</p>' })).status).toBe(413);
+  });
+  it('hostile page is stored and served inert', async () => {
+    await publish({ personId: amara, address: 'evil', title: 'e', html:
+      '<h1>x</h1><script>alert(1)</script><img src=x onerror=alert(2)><a href="javascript:alert(3)">j</a><iframe src="//e.com"></iframe><meta http-equiv="refresh" content="0;url=//e.com"><base href="//e.com"><a href="tidepool">go</a>' });
+    const g = (await request(http).get('/api/sites/evil.zz')).body.html as string;
+    for (const bad of ['<script', 'onerror', 'javascript:', '<iframe', 'http-equiv="refresh"', '<base', '//e.com']) expect(g).not.toContain(bad);
+    expect(g).toContain('Content-Security-Policy'); expect(g).toContain('href="tidepool"');
+  });
+});
+
+describe('search', () => {
+  it('ranks, uses latest version only, short query empty', async () => {
+    await publish({ personId: amara, address: 'salt-marsh', title: 'Marsh', html: '<h1>Marsh</h1><p>salt salt salt and a little kelp</p>' });
+    await publish({ personId: amara, address: 'kelp-forest', title: 'Kelp forest', html: '<h1>Kelp</h1><p>one salt mention among kelp kelp</p>' });
+    const r = await request(http).get('/api/search').query({ q: 'salt' });
+    expect(r.body.map((h: any) => h.address)).toEqual(['salt-marsh.zz', 'kelp-forest.zz']);
+    expect(r.body[0].snippet.toLowerCase()).toContain('salt');
+    // old v1 of tidepool said "first"; v2 says "second"
+    expect((await request(http).get('/api/search').query({ q: 'quartz' })).body).toEqual([]);
+    expect((await request(http).get('/api/search').query({ q: 'granite' })).body[0].address).toBe('tidepool.zz');
+    expect((await request(http).get('/api/search').query({ q: 'a' })).body).toEqual([]);
+  });
+});
+
+describe('nav + visits', () => {
+  it('round-trips nav state; empty by default; per person', async () => {
+    expect((await request(http).get(`/api/people/${bilal}/nav`)).body).toEqual({ entries: [], index: -1 });
+    const st = { entries: [{ address: 'a.zz', scrollY: 5 }, { address: 'search:tide', scrollY: 0, searchQuery: 'tide' }], index: 1 };
+    expect((await request(http).put(`/api/people/${amara}/nav`).send(st)).status).toBe(204);
+    expect((await request(http).get(`/api/people/${amara}/nav`)).body).toEqual(st);
+    expect((await request(http).get(`/api/people/${bilal}/nav`)).body.index).toBe(-1);
+    expect((await request(http).put(`/api/people/${amara}/nav`).send({ entries: [], index: 4 })).status).toBe(400);
+  });
+  it('records visits (incl. dead) and pages them newest first', async () => {
+    for (const [address, via, found] of [['a.zz', 'typed', true], ['old-pier.zz', 'link', false], ['b.zz', 'back', true]] as const) {
+      expect((await request(http).post(`/api/people/${bilal}/visits`).send({ address, via, found })).status).toBe(201);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect((await request(http).post(`/api/people/${bilal}/visits`).send({ address: 'x.zz', via: 'teleport', found: true })).status).toBe(400);
+    const p1 = (await request(http).get(`/api/people/${bilal}/visits`).query({ limit: 2 })).body;
+    expect(p1.items.map((v: any) => v.address)).toEqual(['b.zz', 'old-pier.zz']);
+    expect(p1.items[1].found).toBe(false);
+    const p2 = (await request(http).get(`/api/people/${bilal}/visits`).query({ limit: 2, before: p1.nextBefore })).body;
+    expect(p2.items.map((v: any) => v.address)).toEqual(['a.zz']); expect(p2.nextBefore).toBeNull();
+    expect((await request(http).get(`/api/people/${amara}/visits`)).body.items).toEqual([]);
+  });
+});
