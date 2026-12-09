@@ -54,8 +54,6 @@ export default function Browser() {
   const [arrival, setArrival] = useState<{ n: number; via: Via | null }>({ n: 0, via: null });
   const [draft, setDraft] = useState('');
   const [addrError, setAddrError] = useState('');
-  const [searchDraft, setSearchDraft] = useState('');
-  const [hint, setHint] = useState('');
   const [notice, setNotice] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [showPublish, setShowPublish] = useState(false);
@@ -124,7 +122,7 @@ export default function Browser() {
 
   // ---- address bar always mirrors the current entry ----
   const cur = current(nav);
-  useEffect(() => { setDraft(cur?.address ?? ''); setAddrError(''); }, [cur?.address, arrival.n]);
+  useEffect(() => { setDraft(cur ? (isSearch(cur.address) ? cur.searchQuery ?? '' : cur.address) : ''); setAddrError(''); }, [cur?.address, cur?.searchQuery, arrival.n]);
 
   // ---- persist nav state: immediate when the stack changed, 300 ms debounce for scroll-only changes ----
   useEffect(() => {
@@ -189,17 +187,25 @@ export default function Browser() {
     if (id === activeId) { const next = rest[Math.min(i, rest.length - 1)]; show(next.id, next.nav); }
   };
 
-  function submitAddress() {
-    const r = parseAddress(draft);
-    if (!r.ok) return setAddrError(r.error); // inline: no navigation, no visit
+  /**
+   * One bar for both. An explicit address (tidepool.zz, zz://tidepool.zz) always goes there, even if nothing lives at it,
+   * so dead addresses still reach the Nowhere page. A bare single word (tidepool) goes to that site if it exists.
+   * Anything else, including any text with spaces, is a search.
+   */
+  async function submitOmnibox() {
+    const text = draft.trim();
     setAddrError('');
-    go(r.address, 'typed');
-  }
-  function submitSearch() {
-    const q = searchDraft.trim();
-    if (q.length < 2) return setHint('Type at least 2 characters to search.');
-    setHint('');
-    go(`search:${q}`, 'search', q);
+    if (!text) return;
+    if (!/\s/.test(text)) {
+      const r = parseAddress(text);
+      if (r.ok) {
+        if (/^(zz|https?):\/\//i.test(text) || /\.zz\/?$/i.test(text)) return go(r.address, 'typed');
+        try { await api.site(r.address); return go(r.address, 'typed'); }
+        catch (e: any) { if (e.status !== 404) return setAddrError(e.message); }
+      }
+    }
+    if (text.length < 2) return setAddrError('Type at least 2 characters to search.');
+    go(`search:${text}`, 'search', text);
   }
 
   const person = people.find((p) => p.id === personId);
@@ -258,9 +264,7 @@ export default function Browser() {
         <IconButton label="Forward (Alt+Right)" onClick={() => step('forward')} disabled={!canForward(nav)}><Icon name="forward" /></IconButton>
         <IconButton label="Reload (F5)" onClick={reload} disabled={!cur}><Icon name="reload" /></IconButton>
         <SubmitInput className="addr" icon={<Icon name={cur && isSearch(cur.address) ? 'search' : 'globe'} size={16} />} inputRef={addrInput}
-          label="Address" value={draft} onChange={setDraft} onSubmit={submitAddress} placeholder="Type an address, like tidepool.zz" spellCheck={false} />
-        <SubmitInput className="search" icon={<Icon name="search" size={16} />}
-          label="Search" value={searchDraft} onChange={setSearchDraft} onSubmit={submitSearch} placeholder="Search the small web" />
+          label="Search or type an address" value={draft} onChange={setDraft} onSubmit={submitOmnibox} placeholder="Search the small web or type an address" spellCheck={false} />
         <ProfileMenu people={people} person={person} onSwitch={setPersonId} onAdd={() => setShowAddPerson(true)} onPicture={() => setShowPicture(true)} />
         <Menu label="Menu" trigger={<Icon name="more" />}>
           {(close) => (
@@ -275,7 +279,7 @@ export default function Browser() {
           )}
         </Menu>
       </div>
-      {(addrError || hint) && <div className="bar-msg err" role="alert">{addrError || hint}</div>}
+      {addrError && <div className="bar-msg err" role="alert">{addrError}</div>}
       {notice && <div className="bar-msg">{notice}</div>}
 
       <div className="main">
