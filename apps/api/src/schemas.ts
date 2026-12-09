@@ -17,6 +17,8 @@ export class SiteDoc {
   @Prop({ type: String, required: true }) html: string; // sanitised, as stored
   @Prop({ type: String, required: true }) text: string;
   @Prop({ type: [String], default: [] }) links: string[];
+  /** One emoji the author picked for the site (text, never an image). */
+  @Prop({ type: String }) icon?: string;
   @Prop({ type: Types.ObjectId, required: true }) authorId: Types.ObjectId;
   @Prop({ type: Number, required: true }) version: number;
   @Prop({ type: Date, required: true }) createdAt: Date;
