@@ -31,6 +31,19 @@ afterAll(async () => { await app?.close(); await mongo?.stop(); });
 
 const publish = (b: object) => request(http).post('/api/sites').send(b);
 
+describe('people', () => {
+  it('adds a person, trims the name, lists them, rejects duplicates and bad input', async () => {
+    const r = await request(http).post('/api/people').send({ name: '  Gita   Rao ', role: 'both' });
+    expect(r.status).toBe(201); expect(r.body.name).toBe('Gita Rao');
+    const list = await request(http).get('/api/people');
+    expect(list.body.map((p: any) => p.name)).toContain('Gita Rao');
+    expect((await request(http).post('/api/people').send({ name: 'gita rao', role: 'browser' })).status).toBe(409);
+    expect((await request(http).post('/api/people').send({ name: '   ', role: 'browser' })).status).toBe(400);
+    expect((await request(http).post('/api/people').send({ name: 'Zed', role: 'admin' })).status).toBe(400);
+    expect((await request(http).post('/api/people').send({ name: 'x'.repeat(31), role: 'browser' })).status).toBe(400);
+  });
+});
+
 describe('sites', () => {
   it('missing address is 404 nowhere, invalid too', async () => {
     const r = await request(http).get('/api/sites/old-pier.zz');
