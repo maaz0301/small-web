@@ -28,6 +28,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   people: () => call<Person[]>('/people'),
   addPerson: (name: string, role: Person['role']) => call<Person>('/people', json('POST', { name, role })),
+  setAvatar: (id: string, image: string) => call<null>(`/people/${id}/avatar`, json('PUT', { image })),
+  clearAvatar: (id: string) => call<null>(`/people/${id}/avatar`, { method: 'DELETE' }),
   sites: () => call<{ address: string; title: string; version: number }[]>('/sites'),
   site: (address: string) => call<Site>(`/sites/${encodeURIComponent(address)}`),
   search: (q: string) => call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
