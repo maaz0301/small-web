@@ -32,6 +32,9 @@ export const api = {
   site: (address: string) => call<Site>(`/sites/${encodeURIComponent(address)}`),
   search: (q: string) => call<SearchHit[]>(`/search?q=${encodeURIComponent(q)}`),
   getNav: (id: string) => call<NavState>(`/people/${id}/nav`),
+  getTabs: (id: string) => call<{ tabs: { id: string; entries: NavState['entries']; index: number }[]; active: string }>(`/people/${id}/tabs`),
+  putTabs: (id: string, tabs: { id: string; entries: NavState['entries']; index: number }[], active: string) =>
+    call<null>(`/people/${id}/tabs`, json('PUT', { tabs, active })),
   putNav: (id: string, nav: NavState) => call<null>(`/people/${id}/nav`, json('PUT', nav)),
   addVisit: (id: string, address: string, via: Via, found: boolean) =>
     call<null>(`/people/${id}/visits`, json('POST', { address, via, found })),
