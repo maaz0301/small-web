@@ -1,0 +1,187 @@
+# The Small Web: what was built and why
+
+A small web of one-page sites stored in MongoDB, plus a browser (address bar, links, back,
+forward, history, search, publish) that runs in a normal browser tab.
+
+## Architecture
+
+| Part | Folder | Tech | Role |
+|---|---|---|---|
+| Frontend | `apps/web` | Next.js 15, React 19 | The browser UI. It has **no** API routes of its own. |
+| Backend | `apps/api` | **NestJS 10** on Express, port 4000, prefix `/api` | All reads and writes, sanitising, search |
+| Database | (Docker or local) | **MongoDB 7** through Mongoose (`@nestjs/mongoose`) | Sites, people, visits, back/forward state |
+| Shared | `packages/shared` | Plain TypeScript | Address rules and the back/forward engine, used by both sides |
+
+**The backend is not in Next.js.** It is a separate NestJS server, as the brief's stack asks
+(Next.js + NestJS + MongoDB). Next.js only renders the UI and calls the NestJS API.
+
+**Yes, MongoDB is used.** `npm run mongo -w apps/api` starts a real `mongod` on :27017 with no Docker
+needed and keeps its data in `.mongo-data/`. `docker compose up -d` also works if you have Docker.
+
+## Data model (MongoDB collections)
+
+| Collection | What it holds |
+|---|---|
+| `people` | Names you can browse or publish as (no accounts or passwords) |
+| `sites` | One document per **version** of a page: address, title, cleaned HTML, plain text, outgoing links, author, version. An edit adds a new version, and reads take the highest one. |
+| `visits` | One fact per visit: person, address, time, how they got there (`typed`, `link`, `back`, `forward`, `history`, `search`) and whether the page existed. The History panel is built from these. |
+| `navstates` | Each person's back/forward stack: entries (address, scroll position, search query) and the current position |
+
+Indexes: a unique index on `{address, version}`, a weighted text index on `{title ×5, text ×1}` for
+search, and `{personId, at}` on visits.
+
+The page states in the brief (typed, loading, shown, in history, nowhere) are worked out from
+this data instead of being stored. "Nowhere" is a visit with `found: false`.
+
+## How each requirement is met
+
+| Requirement | How |
+|---|---|
+| **Address bar** | `parseAddress` in `packages/shared/src/address.ts` is the only place an address is normalised. `TIDEPOOL`, `zz://tidepool.zz/` and `tidepool` all become `tidepool.zz`. |
+| **Links** | One click handler in `SitePane.tsx` catches every `<a>` and sends it through the same address code. A link to an address that doesn't exist opens the "Nowhere" page and is recorded. |
+| **Back and forward** | `navReducer` in `packages/shared/src/history.ts` is one pure function with 26 unit tests. Going to a new page from the middle of the stack drops the entries after it, which is how Forward is lost. The stack is saved per person on the server (`PUT /api/people/:id/nav`), so it also survives a page reload. |
+| **Restore on return** | Each entry keeps its scroll position (and its search query for search pages), so going back puts you where you left off. Going back to search results runs the same query again. |
+| **History** | `GET /api/people/:id/visits`, newest first, one person at a time, scrollable. Clicking an entry goes there. |
+| **Search** | MongoDB `$text` search over page text and titles, ranked by score, latest version only. It returns a short plain-text snippet around the match. |
+| **Publish** | `POST /api/sites` with address, title and HTML. The HTML is cleaned, its text and links are extracted, and it is stored as a new version. `POST /api/sites/preview` shows it before you publish. |
+
+## Containing HTML we did not write (two layers)
+
+1. **Server: `apps/api/src/sanitize.ts`.** It only allows text-structure tags. It removes
+   `<script>`, `on*` handlers, `javascript:` and any link with a scheme, images and media,
+   iframes, forms, `<meta>`, `<link>` and `<base>`. In `<style>` it removes `@import` and `url()`.
+   It then adds a strict Content-Security-Policy (`default-src 'none'`, `script-src 'none'`, and so on)
+   as the first thing in `<head>`.
+2. **Browser: `apps/web/src/components/SitePane.tsx`.** The page is shown in
+   `<iframe sandbox="allow-same-origin" srcdoc=…>`. Scripts, popups, forms and top-level navigation
+   are all off. `allow-same-origin` is there only so our own code can catch link clicks and read the
+   scroll position, and that is safe because no script can run inside the frame.
+
+**What this costs authors:** no JavaScript, no images, fonts or outside CSS, no forms, and no links to
+real websites. They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
+
+## Seed data
+
+`npm run seed -w apps/api` loads data from `apps/api/seed/*.json`:
+- 10 linked sites with real prose, plus 4 links to addresses that don't exist
+  (`old-pier`, `fog-signal`, `lost-chart`, `drowned-lane`)
+- 6 people. Amara, Chen and Farah each wrote several sites.
+- 214 visits over about an hour, including repeat visits and long trails. Bilal has visited every site.
+
+Seeding is **repeatable**: it replaces the data instead of adding to it, and history is generated
+from a fixed random seed. `npm run seed:check -w apps/api` seeds twice and checks that the data
+fingerprint is the same both times.
+
+## Reusable frontend components
+
+Repeated UI lives in small shared pieces under `apps/web/src`:
+
+| File | Reused by |
+|---|---|
+| `components/ui/PanelHeader.tsx` (title and close button) | History panel, publish dialog |
+| `components/ui/Field.tsx` (label wrapping a control) | Publish dialog (4 fields) |
+| `components/ui/PersonSelect.tsx` (name picker) | Top bar ("Browsing as"), publish dialog ("Publishing as") |
+| `components/ui/Message.tsx` (error or muted text) | Browser, history, search results, publish dialog |
+| `components/ui/IconButton.tsx` (button whose label is also its tooltip) | Back and Forward |
+| `components/ui/SubmitInput.tsx` (one-field form) | Address bar, search box |
+| `hooks/useScrollRegistration.ts` | Site pane and search results (report scroll position before leaving) |
+| `hooks/useDebounced.ts` | Search results scroll reporting |
+
+## Extras beyond the brief
+
+- **Back/forward saved on the server per person**, so it survives a reload or a switch between people
+- **Versioned edits**: publishing to an existing address adds a version and keeps the old ones
+- **Preview before publish**, using the same sanitiser as the real publish
+- **Warning when a link is blocked** (for example `https://…`) instead of doing nothing silently
+- **A 200 KB HTML limit** and input checks on every endpoint (`class-validator`)
+- **`seed:check`**, which proves the seed is repeatable and reports dead links, visit counts and link depth
+- **59 automated tests**: 26 for the back/forward engine, 26 for the sanitiser and 7 for the API against an in-memory MongoDB
+- **Runs without Docker** through `npm run mongo -w apps/api` (the default in the commands)
+
+## Left out on purpose
+
+Following the brief's scope: no login or accounts, no tabs, bookmarks, images or downloads. Also left
+out: protection against two people editing the same page at once (the last edit wins), server-side
+rendering of site pages, and paging through search results.
+
+## Assessment checklist
+
+Every item from the brief, with where it lives.
+
+| Item | Status | Where |
+|---|---|---|
+| **Browse**: type an address or follow a link | Done | `packages/shared/src/address.ts`, `Browser.tsx`, `SitePane.tsx` |
+| **Retrace**: back, forward, history you can scroll and jump into | Done | `packages/shared/src/history.ts`, `HistoryPanel.tsx` |
+| **Search** across the whole web by page text | Done | `GET /api/search` in `apps/api/src/app.ts` (MongoDB text index) |
+| **Publish**: an address plus your own HTML | Done | `PublishDialog.tsx`, `POST /api/sites` |
+| Address bar | Done | `SubmitInput.tsx` in `Browser.tsx` |
+| Links, including broken ones ("Nowhere" page) | Done | `SitePane.tsx`, `Browser.tsx` |
+| Back and forward, and forward is lost after a new visit | Done | `navReducer`, 26 unit tests |
+| Restore on return (scroll position, search results) | Done | `scrollY` in each entry, `SearchResults.tsx` |
+| History per person, scrollable, jumpable | Done | `GET /api/people/:id/visits` |
+| Containing HTML we did not write | Done | `apps/api/src/sanitize.ts` and the sandboxed iframe in `SitePane.tsx` |
+| Seed command, about 10 linked sites, dead links | Done | `npm run seed -w apps/api`, 10 sites, 4 dead links |
+| A handful of people, authors with several sites | Done | 6 people, Amara 4, Chen 3, Farah 3 sites |
+| About an hour of history, repeat visits, long trails, one person who has been nearly everywhere | Done | 214 visits, Bilal visited all 10 sites |
+| Seeding twice does not double the web, and the data is the same each time | Done | `npm run seed:check -w apps/api` |
+| Git repository with real commit history | Done | 10 commits on `main` |
+| Commands to run both sides and the seed | Done | README.md, this file |
+| **Narrated 4 to 5 minute screen recording** | **Not done: you record it** | See below |
+
+Points to cover in the recording: a trail four pages deep, back and forward across it, a search and a
+return to its results, a publish, and an address that leads nowhere. While you do it, explain the model
+(`sites`, `visits`, `navstates`), how back and forward are made to hold (one pure reducer, saved per
+person), how the HTML is contained (server cleaning plus a sandboxed iframe), and what was left out
+(see "Left out on purpose").
+
+## Commands
+
+Run each command in its own terminal tab, in this order.
+
+Install:
+
+```bash
+npm install
+```
+
+MongoDB on :27017, no Docker needed (leave it running):
+
+```bash
+npm run mongo -w apps/api
+```
+
+Load the small web (safe to run twice):
+
+```bash
+npm run seed -w apps/api
+```
+
+API on :4000:
+
+```bash
+npm run dev -w apps/api
+```
+
+Web on :3000, then open http://localhost:3000:
+
+```bash
+npm run dev -w apps/web
+```
+
+Run the tests:
+
+```bash
+npm test
+```
+
+Prove the seed is repeatable:
+
+```bash
+npm run seed:check -w apps/api
+```
+
+Prefer Docker? Run this instead of the `mongo` command:
+
+```bash
+docker compose up -d
+```
