@@ -1,0 +1,50 @@
+import { describe, it, expect } from 'vitest';
+import { sanitizePage, renderDocument, CSP } from './sanitize';
+import { extract } from './extract';
+
+const HOSTILE = `<html><head><title>x</title>
+<meta http-equiv="refresh" content="0;url=https://evil.com"><base href="https://evil.com/">
+<link rel="stylesheet" href="https://evil.com/a.css">
+<style>@import url(https://evil.com/x.css); p{background:url(https://evil.com/p.png);color:red}</style></head>
+<body onload="alert(1)"><h1>Hello</h1>
+<script>alert('x')</script>
+<img src=x onerror="alert(2)">
+<a href="javascript:alert(3)">js</a> <a href="https://evil.com">ext</a> <a href="data:text/html,<script>1</script>">d</a>
+<a href="Lighthouse" onclick="alert(4)" target="_top">ok</a>
+<iframe src="https://evil.com"></iframe><object data="x"></object><embed src="x"><svg onload="alert(5)"></svg>
+<form action="https://evil.com"><input name=pw></form><p style="x" id="y">keep me</p></body></html>`;
+
+describe('sanitizePage', () => {
+  const out = sanitizePage(HOSTILE);
+  it.each([
+    '<script', 'alert(', 'onerror', 'onload', 'onclick', 'javascript:', '<iframe', '<object', '<embed', '<svg',
+    '<img', '<form', '<input', '<meta', '<base', '<link', 'evil.com', 'target=', 'data:', '@import', 'url(',
+  ])('removes %s', (needle) => expect(out.toLowerCase()).not.toContain(needle));
+  it('keeps text structure and a valid relative link', () => {
+    expect(out).toContain('<h1>Hello</h1>');
+    expect(out).toContain('keep me');
+    expect(out).toContain('<a href="Lighthouse">ok</a>');
+    expect(out).toContain('color:red');
+  });
+  it('extracts normalised links only', () => {
+    expect(extract(out).links).toEqual(['lighthouse.zz']);
+  });
+});
+
+describe('renderDocument', () => {
+  const doc = renderDocument(sanitizePage(HOSTILE));
+  it('starts the head with our CSP and carries no script', () => {
+    expect(doc).toContain(`<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+    expect(doc.toLowerCase()).not.toContain('<script');
+  });
+  it('CSP forbids scripts, forms, base and frames', () => {
+    for (const d of ["script-src 'none'", "form-action 'none'", "base-uri 'none'", "frame-src 'none'", "default-src 'none'"])
+      expect(CSP).toContain(d);
+  });
+});
+
+describe('extract', () => {
+  it('keeps words from adjacent blocks apart', () => {
+    expect(extract('<h1>Tide</h1><p>granite</p><ul><li>a</li><li>b</li></ul>').text).toBe('Tide granite a b');
+  });
+});
