@@ -4,7 +4,7 @@ import type { Person } from '@small-web/shared';
 import { parseAddress } from '@small-web/shared';
 import { api } from '@/lib/api';
 import SitePane from './SitePane';
-import PanelHeader from './ui/PanelHeader';
+import Modal from './ui/Modal';
 import Field from './ui/Field';
 import PersonSelect from './ui/PersonSelect';
 import Message from './ui/Message';
@@ -48,9 +48,7 @@ export default function PublishDialog({ people, defaultPersonId, onClose, onPubl
   }
 
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-label="Publish a site">
-      <div className="modal">
-        <PanelHeader title="Publish a site" onClose={onClose} />
+    <Modal title="Publish a site" size="lg" closeOnBackdrop={false} onClose={onClose}>
         <div className="modal-body">
           <div className="form">
             <Field label="Publishing as"><PersonSelect label="Publishing as" people={publishers} value={personId} onChange={setPersonId} /></Field>
@@ -69,7 +67,6 @@ export default function PublishDialog({ people, defaultPersonId, onClose, onPubl
             {preview && <SitePane html={preview} title="Preview" />}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
