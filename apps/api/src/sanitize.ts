@@ -7,7 +7,7 @@
  * WHAT AUTHORS CAN NO LONGER WRITE: JavaScript (<script>, on* handlers, javascript: URLs),
  * images/audio/video/svg, <iframe>/<object>/<embed>, forms and inputs, <link>/<meta>/<base>
  * (so no external stylesheets/fonts, no meta-refresh, no base-URL hijack), and any link whose
- * target is not a relative address (https://evil.com is dropped). They keep text structure,
+ * target is not a relative address (https://evil.com is kept as text but made inert: href="#blocked"). They keep text structure,
  * tables, details/summary and inline <style> (with @import and url() removed).
  */
 import sanitizeHtml from 'sanitize-html';
@@ -30,11 +30,27 @@ function cleanCss(css: string): string {
     .replace(/<\/?style[^>]*>/gi, '');
 }
 
+/** Matches anything that is not a plain relative address: https:, javascript:, data:, zz:, //host. */
+const EXTERNAL_HREF = /^\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+export const INERT_HREF = '#blocked';
+
+/**
+ * External links are kept in the page (the text still looks like a link) but their target is replaced
+ * with an inert fragment, so the original URL is never stored or served. The browser's click handler
+ * (SitePane.tsx) sees an invalid address and shows an "external links are disabled" notice.
+ */
+function inertExternalHref(tagName: string, attribs: Record<string, string>) {
+  const href = attribs.href;
+  if (href !== undefined && EXTERNAL_HREF.test(href)) return { tagName, attribs: { ...attribs, href: INERT_HREF } };
+  return { tagName, attribs };
+}
+
 export function sanitizePage(raw: string): string {
   const out = sanitizeHtml(raw, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: { a: ['href'] }, // no on*, style=, class, id, target ...
-    allowedSchemes: [], // any href with a scheme (javascript:, data:, https:) is dropped
+    allowedSchemes: [], // belt and braces: nothing with a scheme survives (see transformTags)
+    transformTags: { a: inertExternalHref }, // external links stay visible but go nowhere
     allowProtocolRelative: false,
     allowVulnerableTags: true, // we allow <style>; its text is cleaned in textFilter below
     disallowedTagsMode: 'discard', // <script>/<iframe> etc. removed with their content
