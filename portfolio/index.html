@@ -75,6 +75,14 @@
     <p>Layer one runs on the server and removes scripts, event handlers, images, forms, frames, outside stylesheets and links to the real internet, then adds a strict Content-Security-Policy. Layer two shows the page in a sandboxed iframe with scripts, popups, forms and top-level navigation turned off.</p>
     <p><b>What authors give up:</b> JavaScript, images, fonts, forms and external links. <b>What they keep:</b> headings, paragraphs, lists, tables, <code>details</code> and inline styles.</p>
   </section>
+  <section>
+    <h2>Run it</h2>
+<pre>npm install
+npm run mongo -w apps/api     # MongoDB, no Docker needed
+npm run seed -w apps/api
+npm run dev -w apps/api       # API on :4000
+npm run dev -w apps/web       # Web on :3000</pre>
+  </section>
 </main>
 
 <footer><div class="wrap">Built by <a href="https://github.com/maaz0301">maaz0301</a>. A project for a full stack technical assessment.</div></footer>
