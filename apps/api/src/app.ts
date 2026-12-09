@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, Controller, Get, Post, Put, Param, Query, Body, HttpCode, NotFoundException,
+import { Module, Controller, Get, Post, Put, Delete, Param, Query, Body, HttpCode, NotFoundException,
   BadRequestException, ConflictException, ForbiddenException, PayloadTooLargeException, Injectable, ValidationPipe } from '@nestjs/common';
 import { MongooseModule, InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -31,6 +31,17 @@ class PublishDto {
   @IsString() html: string;
 }
 class PreviewDto { @IsString() html: string; }
+export const MAX_AVATAR_CHARS = 60_000;
+class AvatarDto { @IsString() @MaxLength(MAX_AVATAR_CHARS) image: string; }
+/** Accept only real png/jpeg/webp data (checked by file signature), never svg or anything that can carry script. */
+function validAvatar(image: string): boolean {
+  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(image);
+  if (!m) return false;
+  const b = Buffer.from(m[2], 'base64');
+  if (m[1] === 'png') return b.length > 8 && b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  if (m[1] === 'jpeg') return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  return b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+}
 class PersonDto {
   @IsString() @IsNotEmpty() @MaxLength(30) name: string;
   @IsIn(['browser', 'publisher', 'both']) role: string;
@@ -85,7 +96,22 @@ class ApiController {
   @Get('people')
   async listPeople() {
     const all = await this.people.find().sort({ name: 1 }).lean();
-    return all.map((p) => ({ id: String(p._id), name: p.name, role: p.role }));
+    return all.map((p) => ({ id: String(p._id), name: p.name, role: p.role, ...(p.avatar && { avatar: p.avatar }) }));
+  }
+
+  @Put('people/:id/avatar')
+  @HttpCode(204)
+  async setAvatar(@Param('id') id: string, @Body(valid(AvatarDto)) b: AvatarDto) {
+    await this.person(id);
+    if (!validAvatar(b.image)) throw new BadRequestException({ error: 'Pictures must be png, jpeg or webp.' });
+    await this.people.updateOne({ _id: oid(id) }, { $set: { avatar: b.image } });
+  }
+
+  @Delete('people/:id/avatar')
+  @HttpCode(204)
+  async clearAvatar(@Param('id') id: string) {
+    await this.person(id);
+    await this.people.updateOne({ _id: oid(id) }, { $unset: { avatar: 1 } });
   }
 
   /** There are no accounts: adding a person just adds a name to pick from. Names are unique (case-insensitive). */
