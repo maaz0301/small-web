@@ -89,7 +89,9 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 | `components/ui/Segmented.tsx` (button group) | Customize, Add a person |
 | `components/ui/Avatar.tsx` (initial badge) | Profile menu |
 | `components/ui/Icon.tsx` (stroke icons) | Toolbar, menus, tab strip |
-| `components/ui/Logo.tsx` (app mark) | Tabs |
+| `components/ui/Logo.tsx` (app mark) | Site icon fallback |
+| `components/ui/SiteIcon.tsx` (emoji or app mark) | Tabs, start page, search results, history |
+| `components/ui/IconPicker.tsx` (emoji list and input) | Publish dialog |
 | `components/ui/Menu.tsx` (dropdown, items, divider) | Profile menu, three-dot menu |
 | `hooks/useScrollRegistration.ts` | Site pane and search results (report scroll position before leaving) |
 | `hooks/useDebounced.ts` | Search results scroll reporting |
@@ -125,7 +127,7 @@ Reload fetches the current page again without adding a visit or a new back/forwa
 
 ## What is saved
 
-Saved in MongoDB (the `.mongo-data` folder, or the Docker volume): people (and their pictures), every published site and its versions, every visit
+Saved in MongoDB (the `.mongo-data` folder, or the Docker volume): people (and their pictures), every published site (with its icon) and its versions, every visit
 (history), and each person's tabs with their back/forward trails. These stay across restarts as long as that folder is kept.
 Saved in this browser only: the look (theme, accent, sizes) and who was last browsing. `.mongo-data` is not in git, and
 `npm run seed` replaces only the seeded visits: people and sites you added stay.
@@ -145,6 +147,13 @@ There is a single bar (`submitOmnibox` in `Browser.tsx`):
 - Anything with spaces, or anything that is not a valid address (`example.com`), is a search. One character shows "Type at least 2 characters".
 - On a search page the bar shows the search words, and Back returns to the same results.
 One side effect: a bare word that is not a site, such as `old-pier`, now searches instead of showing Nowhere. Type `old-pier.zz` to reach the dead address.
+
+## Site icons (beyond the brief, added on request)
+
+When publishing, an author can pick an emoji for the site (a short list, or type or paste any emoji). It shows on the tab, on the
+start page, in search results and in history; sites without one show the app mark. It is an emoji (text), not an image, so the
+"no images or assets" rule still holds. The server accepts one or two emoji only (`cleanIcon` in `apps/api/src/app.ts`) and refuses
+anything else with a 400. Publishing a new version without choosing an icon keeps the old one; choosing "none" removes it.
 
 ## Extras beyond the brief
 
