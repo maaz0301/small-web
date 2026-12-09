@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Small Web · Project Portfolio</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6674; --line:#dde3ea; --accent:#1f6f8b; --bg:#f7f5f0; --card:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.65 Georgia, serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:920px; margin:0 auto; padding:0 24px; }
+  header.hero { padding:72px 0 48px; border-bottom:1px solid var(--line); }
+  .eyebrow { font:600 13px/1 system-ui, sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
+  h1 { font-size:46px; line-height:1.1; margin:14px 0 16px; }
+  .lead { font-size:20px; color:var(--muted); max-width:640px; }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px; }
+  .tag { font:500 13px system-ui, sans-serif; padding:5px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+  .cta { display:inline-block; margin-top:26px; font:600 15px system-ui, sans-serif; color:#fff; background:var(--accent); padding:11px 20px; border-radius:8px; text-decoration:none; }
+  section { padding:44px 0; border-bottom:1px solid var(--line); }
+  h2 { font-size:26px; margin:0 0 18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .card h3 { margin:0 0 6px; font:600 16px system-ui, sans-serif; }
+  .card p { margin:0; color:var(--muted); font-size:15.5px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:16px; }
+  .stat b { display:block; font:700 34px system-ui, sans-serif; color:var(--accent); }
+  .stat span { font:14px system-ui, sans-serif; color:var(--muted); }
+  pre { background:#1b2430; color:#e8edf3; padding:16px 18px; border-radius:10px; overflow:auto; font:14px/1.5 ui-monospace, Consolas, monospace; }
+  footer { padding:36px 0 60px; color:var(--muted); font:14px system-ui, sans-serif; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">Project portfolio · Full stack</div>
+  <h1>The Small Web</h1>
+  <p class="lead">A tiny web of one-page sites stored in a database, and the browser you read them in: address bar, links, back, forward, history, search and publishing, all running in a normal browser tab.</p>
+  <div class="tags">
+    <span class="tag">Next.js 15</span><span class="tag">React 19</span><span class="tag">NestJS</span>
+    <span class="tag">MongoDB</span><span class="tag">TypeScript</span><span class="tag">Vitest</span>
+  </div>
+  <a class="cta" href="https://github.com/maaz0301/small-web">View the source on GitHub</a>
+</div></header>
+
+<main class="wrap">
+  <section>
+    <h2>At a glance</h2>
+    <div class="stats">
+      <div class="stat"><b>10</b><span>linked sites in the seed</span></div>
+      <div class="stat"><b>214</b><span>seeded visits</span></div>
+      <div class="stat"><b>59</b><span>automated tests</span></div>
+      <div class="stat"><b>2</b><span>layers around untrusted HTML</span></div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">Built by <a href="https://github.com/maaz0301">maaz0301</a>. A project for a full stack technical assessment.</div></footer>
+</body>
+</html>
