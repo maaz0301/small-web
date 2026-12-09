@@ -11,9 +11,10 @@ import HistoryPanel from './HistoryPanel';
 import PublishDialog from './PublishDialog';
 import IconButton from './ui/IconButton';
 import SubmitInput from './ui/SubmitInput';
-import PersonSelect from './ui/PersonSelect';
 import Message from './ui/Message';
-import Avatar from './ui/Avatar';
+import Icon from './ui/Icon';
+import Menu, { MenuItem, MenuDivider } from './ui/Menu';
+import ProfileMenu from './ProfileMenu';
 import StartPage from './StartPage';
 import SettingsPanel from './SettingsPanel';
 import AddPersonDialog from './AddPersonDialog';
@@ -152,25 +153,55 @@ export default function Browser() {
   }
 
   const person = people.find((p) => p.id === personId);
+  const tabTitle = content.kind === 'site' ? content.title : content.kind === 'search' ? `Search: ${content.query}`
+    : content.kind === 'nowhere' ? 'Nowhere' : content.kind === 'loading' ? content.address : 'Start page';
+
+  // Reload: fetch the current entry again. Not a new visit, nothing pushed, scroll position kept.
+  const reload = useCallback(() => { saveScrollNow(); setArrival((a) => ({ n: a.n + 1, via: null })); }, [saveScrollNow]);
+
+  // Familiar shortcuts: Alt+Left/Right, F5 or Ctrl+R, Ctrl+L.
+  const addrInput = useRef<HTMLInputElement>(null);
+  const keys = useRef({ step, reload });
+  keys.current = { step, reload };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); keys.current.step('back'); }
+      else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); keys.current.step('forward'); }
+      else if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) { e.preventDefault(); keys.current.reload(); }
+      else if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); addrInput.current?.select(); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
   const onScroll = useCallback((y: number) => dispatch({ type: 'saveScroll', scrollY: Math.round(y) }), []);
 
   if (fatal) return <div className="fatal"><h1>The Small Web</h1><Message kind="err">{fatal}</Message><Message>Start MongoDB, the API (npm run dev -w apps/api) and seed it, then reload.</Message></div>;
 
   return (
     <div className="shell">
+      <div className="tabstrip" aria-hidden>
+        <div className="tab"><span className="tab-ico"><Icon name={content.kind === 'search' ? 'search' : 'page'} size={14} /></span><span className="tab-title">{tabTitle}</span></div>
+      </div>
       <div className="topbar">
-        <IconButton label="Back" onClick={() => step('back')} disabled={!canBack(nav)}>◀</IconButton>
-        <IconButton label="Forward" onClick={() => step('forward')} disabled={!canForward(nav)}>▶</IconButton>
-        <SubmitInput className="addr" label="Address" value={draft} onChange={setDraft} onSubmit={submitAddress} placeholder="tidepool.zz" spellCheck={false} />
-        <SubmitInput className="search" label="Search" value={searchDraft} onChange={setSearchDraft} onSubmit={submitSearch} placeholder="Search the small web" />
-        <button onClick={() => setShowPublish(true)}>Publish</button>
-        <button onClick={() => setShowHistory((v) => !v)} aria-pressed={showHistory}>History</button>
-        <IconButton label="Customize" onClick={() => setShowSettings(true)}>⚙</IconButton>
-        <div className="who">
-          {person && <Avatar name={person.name} />}
-          <PersonSelect label="Who is browsing" people={people} value={personId} onChange={setPersonId} />
-          <IconButton label="Add a person" onClick={() => setShowAddPerson(true)}>+</IconButton>
-        </div>
+        <IconButton label="Back (Alt+Left)" onClick={() => step('back')} disabled={!canBack(nav)}><Icon name="back" /></IconButton>
+        <IconButton label="Forward (Alt+Right)" onClick={() => step('forward')} disabled={!canForward(nav)}><Icon name="forward" /></IconButton>
+        <IconButton label="Reload (F5)" onClick={reload} disabled={!cur}><Icon name="reload" /></IconButton>
+        <SubmitInput className="addr" icon={<Icon name={cur && isSearch(cur.address) ? 'search' : 'globe'} size={16} />} inputRef={addrInput}
+          label="Address" value={draft} onChange={setDraft} onSubmit={submitAddress} placeholder="Type an address, like tidepool.zz" spellCheck={false} />
+        <SubmitInput className="search" icon={<Icon name="search" size={16} />}
+          label="Search" value={searchDraft} onChange={setSearchDraft} onSubmit={submitSearch} placeholder="Search the small web" />
+        <ProfileMenu people={people} person={person} onSwitch={setPersonId} onAdd={() => setShowAddPerson(true)} />
+        <Menu label="Menu" trigger={<Icon name="more" />}>
+          {(close) => (
+            <>
+              <MenuItem icon={<Icon name="publish" />} onClick={() => { setShowPublish(true); close(); }}>Publish a site</MenuItem>
+              <MenuItem icon={<Icon name="history" />} checked={showHistory} onClick={() => { setShowHistory((v) => !v); close(); }}>History</MenuItem>
+              <MenuDivider />
+              <MenuItem icon={<Icon name="gear" />} onClick={() => { setShowSettings(true); close(); }}>Customize</MenuItem>
+              <MenuItem icon={<Icon name="plus" />} onClick={() => { setShowAddPerson(true); close(); }}>Add a person</MenuItem>
+            </>
+          )}
+        </Menu>
       </div>
       {(addrError || hint) && <div className="bar-msg err" role="alert">{addrError || hint}</div>}
       {notice && <div className="bar-msg">{notice}</div>}
