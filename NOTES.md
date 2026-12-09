@@ -48,8 +48,9 @@ this data instead of being stored. "Nowhere" is a visit with `found: false`.
 ## Containing HTML we did not write (two layers)
 
 1. **Server: `apps/api/src/sanitize.ts`.** It only allows text-structure tags. It removes
-   `<script>`, `on*` handlers, `javascript:` and any link with a scheme, images and media,
-   iframes, forms, `<meta>`, `<link>` and `<base>`. In `<style>` it removes `@import` and `url()`.
+   `<script>`, `on*` handlers, `javascript:`, images and media,
+   iframes, forms, `<meta>`, `<link>` and `<base>`. External links (`https:`, `javascript:`, `//host`) stay
+   in the page as links but their target becomes `#blocked`, so they do nothing and show a notice. In `<style>` it removes `@import` and `url()`.
    It then adds a strict Content-Security-Policy (`default-src 'none'`, `script-src 'none'`, and so on)
    as the first thing in `<head>`.
 2. **Browser: `apps/web/src/components/SitePane.tsx`.** The page is shown in
@@ -57,8 +58,8 @@ this data instead of being stored. "Nowhere" is a visit with `found: false`.
    are all off. `allow-same-origin` is there only so our own code can catch link clicks and read the
    scroll position, and that is safe because no script can run inside the frame.
 
-**What this costs authors:** no JavaScript, no images, fonts or outside CSS, no forms, and no links to
-real websites. They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
+**What this costs authors:** no JavaScript, no images, fonts or outside CSS, no forms, and no working links to
+real websites (they still show as links, but are inert). They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
 
 ## Seed data
 
