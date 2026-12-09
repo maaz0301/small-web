@@ -79,7 +79,7 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 
 | File | Reused by |
 |---|---|
-| `components/ui/PanelHeader.tsx` (title and close button) | History panel, publish dialog |
+| `components/ui/PanelHeader.tsx` (title and close button) | Modal (publish, customize, add person, picture) |
 | `components/ui/Field.tsx` (label wrapping a control) | Publish dialog (4 fields) |
 | `components/ui/PersonSelect.tsx` (name picker) | Top bar ("Browsing as"), publish dialog ("Publishing as") |
 | `components/ui/Message.tsx` (error or muted text) | Browser, history, search results, publish dialog |
@@ -112,7 +112,7 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 ## Chrome-style layout
 
 The window follows the familiar browser layout: a grey frame with a tab strip, a toolbar with Back, Forward and Reload, one rounded bar for both addresses and search, a
-profile avatar menu (switch person, add a person) and a three-dot menu (Publish a site, History, Customize, Add a person).
+profile avatar menu (switch person, add a person) and a three-dot menu (New tab, Publish a site, History, Customize, Add a person).
 Shortcuts: `Alt+Left` and `Alt+Right` for back and forward, `F5` or `Ctrl+R` to reload, `Ctrl+L` to focus the address bar.
 Reload fetches the current page again without adding a visit or a new back/forward entry, and keeps the scroll position.
 
@@ -155,6 +155,14 @@ start page, in search results and in history; sites without one show the app mar
 "no images or assets" rule still holds. The server accepts one or two emoji only (`cleanIcon` in `apps/api/src/app.ts`) and refuses
 anything else with a 400. Publishing a new version without choosing an icon keeps the old one; choosing "none" removes it.
 
+## History opens in a tab
+
+History is a page in its own tab (like Chrome's history page), not a side panel. It is an entry (`history:`) in that tab's trail, so
+Back and Forward work through it, and its scroll position is restored. It lists the current person's visits newest first, grouped by
+day, with the time, the site's icon, the address, and how they got there. Dead addresses are marked. Clicking a row opens that page in
+the same tab, and Back returns to the list. Choosing History again switches to the tab that already shows it. Opening the page is not
+itself a visit. It loads more as you scroll.
+
 ## Extras beyond the brief
 
 - **Back/forward saved on the server per person**, so it survives a reload or a switch between people
@@ -183,7 +191,7 @@ Every item from the brief and the implementation spec, with where it lives. Last
 | Item | Status | Where |
 |---|---|---|
 | **Browse**: type an address or follow a link | Done | `packages/shared/src/address.ts`, `Browser.tsx`, `SitePane.tsx` |
-| **Retrace**: back, forward, history you can scroll and jump into | Done | `packages/shared/src/history.ts`, `HistoryPanel.tsx` |
+| **Retrace**: back, forward, history you can scroll and jump into | Done | `packages/shared/src/history.ts`, `HistoryPage.tsx` |
 | **Search** across the whole web by page text | Done | `GET /api/search` in `apps/api/src/app.ts` (MongoDB text index) |
 | **Publish**: an address plus your own HTML | Done | `PublishDialog.tsx`, `POST /api/sites` |
 | Address bar | Done | `SubmitInput.tsx` in `Browser.tsx` |
