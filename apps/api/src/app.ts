@@ -29,8 +29,18 @@ class PublishDto {
   @IsString() @IsNotEmpty() address: string;
   @IsString() @MaxLength(120) title: string;
   @IsString() html: string;
+  /** omitted = keep the previous version's icon, '' = remove it */
+  @IsOptional() @IsString() @MaxLength(16) icon?: string;
 }
 class PreviewDto { @IsString() html: string; }
+/** A site icon is one or two emoji (a flag counts as one). Returns the cleaned icon, '' for none, or null if it is not an emoji. */
+export function cleanIcon(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return '';
+  const parts = [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(t)].map((s) => s.segment);
+  const ok = parts.length <= 2 && parts.every((g) => /^\p{Extended_Pictographic}/u.test(g) || /^\p{Regional_Indicator}{2}$/u.test(g));
+  return ok ? t : null;
+}
 export const MAX_AVATAR_CHARS = 60_000;
 class AvatarDto { @IsString() @MaxLength(MAX_AVATAR_CHARS) image: string; }
 /** Accept only real png/jpeg/webp data (checked by file signature), never svg or anything that can carry script. */
@@ -132,7 +142,7 @@ class ApiController {
     const s = await this.latest(a.address);
     if (!s) throw new NotFoundException({ error: 'nowhere', address: a.address });
     const author = await this.people.findById(s.authorId).lean();
-    return { address: s.address, title: s.title, html: renderDocument(s.html), authorName: author?.name ?? 'unknown', version: s.version };
+    return { address: s.address, title: s.title, html: renderDocument(s.html), authorName: author?.name ?? 'unknown', version: s.version, ...(s.icon && { icon: s.icon }) };
   }
 
   @Get('sites')
@@ -140,10 +150,10 @@ class ApiController {
     const match = authorId ? { authorId: oid(authorId) } : {};
     const rows = await this.sites.aggregate([
       { $match: match }, { $sort: { version: -1 } },
-      { $group: { _id: '$address', title: { $first: '$title' }, version: { $first: '$version' } } },
+      { $group: { _id: '$address', title: { $first: '$title' }, version: { $first: '$version' }, icon: { $first: '$icon' } } },
       { $sort: { _id: 1 } },
     ]);
-    return rows.map((r) => ({ address: r._id, title: r.title, version: r.version }));
+    return rows.map((r) => ({ address: r._id, title: r.title, version: r.version, ...(r.icon && { icon: r.icon }) }));
   }
 
   @Post('sites/preview')
@@ -159,6 +169,8 @@ class ApiController {
     if (!a.ok) throw new BadRequestException({ error: a.error });
     if (!b.html.trim()) throw new BadRequestException({ error: 'html is empty' });
     if (Buffer.byteLength(b.html) > MAX_HTML_BYTES) throw new PayloadTooLargeException({ error: 'html over 200 KB' });
+    const icon = b.icon === undefined ? undefined : cleanIcon(b.icon);
+    if (icon === null) throw new BadRequestException({ error: 'The icon must be an emoji, like 🌊.' });
     const p = await this.person(b.personId);
     if (p.role === 'browser') throw new ForbiddenException({ error: `${p.name} is not a publisher` });
     const page = preparePage(b.html);
@@ -166,10 +178,11 @@ class ApiController {
     // Edits add a version; reads take the highest. (No optimistic concurrency: deliberately out of scope.)
     for (let attempt = 0; attempt < 3; attempt++) {
       const prev = await this.latest(a.address);
+      const keep = icon === undefined ? prev?.icon : icon || undefined;
       try {
         await this.sites.create({
           address: a.address, title: b.title.trim() || a.address, html: page.html, text: page.text,
-          links: page.links, authorId: p._id, version: (prev?.version ?? 0) + 1, createdAt: new Date(),
+          links: page.links, ...(keep && { icon: keep }), authorId: p._id, version: (prev?.version ?? 0) + 1, createdAt: new Date(),
         });
         return { address: a.address, version: (prev?.version ?? 0) + 1 };
       } catch (e: any) {
@@ -185,14 +198,14 @@ class ApiController {
     if (query.length < 2) return [];
     const lim = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 50);
     const hits = await this.sites
-      .find({ $text: { $search: query } }, { score: { $meta: 'textScore' }, address: 1, title: 1, text: 1, version: 1 })
+      .find({ $text: { $search: query } }, { score: { $meta: 'textScore' }, address: 1, title: 1, text: 1, version: 1, icon: 1 })
       .sort({ score: { $meta: 'textScore' } }).limit(200).lean();
     const addrs = [...new Set(hits.map((h) => h.address))];
     const maxes = await this.sites.aggregate([{ $match: { address: { $in: addrs } } }, { $group: { _id: '$address', v: { $max: '$version' } } }]);
     const latest = new Map(maxes.map((m) => [m._id as string, m.v as number]));
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     return hits.filter((h) => latest.get(h.address) === h.version).slice(0, lim).map((h) => ({
-      address: h.address, title: h.title, snippet: snippet(h.text, terms), score: (h as any).score as number,
+      address: h.address, title: h.title, snippet: snippet(h.text, terms), score: (h as any).score as number, ...(h.icon && { icon: h.icon }),
     }));
   }
 
