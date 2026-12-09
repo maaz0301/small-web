@@ -24,6 +24,8 @@ describe('sanitizePage', () => {
     expect(out).toContain('<h1>Hello</h1>');
     expect(out).toContain('keep me');
     expect(out).toContain('<a href="Lighthouse">ok</a>');
+    expect(out).toContain('<a href="#blocked">ext</a>'); // external link kept, made inert
+    expect(out).toContain('<a href="#blocked">js</a>');
     expect(out).toContain('color:red');
   });
   it('extracts normalised links only', () => {
