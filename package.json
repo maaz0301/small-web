@@ -1,0 +1,9 @@
+{
+  "name": "small-web",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "test": "npm test -w packages/shared && npm test -w apps/api",
+    "typecheck": "tsc -b packages/shared apps/api && npm run typecheck -w apps/web"
+  }
+}
