@@ -44,6 +44,22 @@ describe('people', () => {
   });
 });
 
+describe('avatars', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  it('stores a picture, lists it, removes it, and rejects svg, fake and oversize images', async () => {
+    const id = (await request(http).get('/api/people')).body[0].id;
+    const put = (image: string) => request(http).put(`/api/people/${id}/avatar`).send({ image });
+    await put(PNG).expect(204);
+    expect((await request(http).get('/api/people')).body.find((p: any) => p.id === id).avatar).toBe(PNG);
+    expect((await put('data:image/svg+xml;base64,PHN2Zy8+')).status).toBe(400);
+    expect((await put('data:image/png;base64,AAAAAAAAAAAAAAAA')).status).toBe(400); // not really a png
+    expect((await put('https://evil.example/a.png')).status).toBe(400);
+    expect((await put('data:image/png;base64,' + 'A'.repeat(70_000))).status).toBe(400);
+    await request(http).delete(`/api/people/${id}/avatar`).expect(204);
+    expect((await request(http).get('/api/people')).body.find((p: any) => p.id === id).avatar).toBeUndefined();
+  });
+});
+
 describe('tabs', () => {
   it('older data is one tab; tabs round-trip, stay per person, and bad input is rejected', async () => {
     const people = (await request(http).get('/api/people')).body as { id: string }[];
