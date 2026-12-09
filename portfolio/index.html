@@ -61,6 +61,15 @@
       <div class="card"><h3>Publish</h3><p>Anyone can add a site: an address and a page of HTML. A live preview uses the same cleaning and the same sandbox as real pages. Edits add versions.</p></div>
     </div>
   </section>
+  <section>
+    <h2>Key decisions</h2>
+    <div class="grid">
+      <div class="card"><h3>Separate NestJS backend</h3><p>Next.js only renders the UI. All reads, writes, cleaning and search live in a NestJS API backed by MongoDB.</p></div>
+      <div class="card"><h3>History from visits</h3><p>Each visit is a stored fact (who, where, when, how). The History panel and the "Nowhere" markers are derived from them.</p></div>
+      <div class="card"><h3>Back stack saved per person</h3><p>The navigation stack and scroll positions are stored on the server, so a reload or a switch between people puts you back where you were.</p></div>
+      <div class="card"><h3>Shared logic</h3><p>Address rules and the back/forward engine sit in one shared package used by both the UI and the API, with 26 unit tests.</p></div>
+    </div>
+  </section>
 </main>
 
 <footer><div class="wrap">Built by <a href="https://github.com/maaz0301">maaz0301</a>. A project for a full stack technical assessment.</div></footer>
