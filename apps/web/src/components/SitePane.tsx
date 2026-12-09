@@ -13,7 +13,7 @@
  * WHAT AUTHORS CAN NO LONGER DO: run JavaScript, load images/fonts/stylesheets, submit forms,
  * open windows, navigate the app, or restyle anything outside this rectangle.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { parseAddress } from '@small-web/shared';
 import { useScrollRegistration } from '@/hooks/useScrollRegistration';
 
@@ -26,21 +26,29 @@ interface Props {
   onScroll?: (y: number) => void;
   registerScroll?: (get: (() => number) | null) => void;
   onBlockedLink?: (href: string) => void;
+  /** page text size, 1 = 100% */
+  zoom?: number;
 }
 
 const noop = () => {};
 
-export default function SitePane({ html, title, initialScroll = 0, onLink, onScroll, registerScroll, onBlockedLink }: Props) {
+export default function SitePane({ html, title, initialScroll = 0, onLink, onScroll, registerScroll, onBlockedLink, zoom = 1 }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   const cb = useRef({ onLink, onScroll, onBlockedLink });
   cb.current = { onLink, onScroll, onBlockedLink };
 
   useScrollRegistration(registerScroll ?? noop, () => ref.current?.contentDocument?.scrollingElement?.scrollTop ?? 0, [html]);
 
+  useEffect(() => {
+    const el = ref.current?.contentDocument?.documentElement;
+    if (el) el.style.zoom = String(zoom);
+  }, [zoom]);
+
   function attach() {
     const doc = ref.current?.contentDocument;
     const win = ref.current?.contentWindow;
     if (!doc || !win) return;
+    doc.documentElement.style.zoom = String(zoom);
     doc.scrollingElement?.scrollTo(0, initialScroll);
     // One click listener for the whole page: every <a> goes through the same address system.
     doc.addEventListener('click', (e) => {
