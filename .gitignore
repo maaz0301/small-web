@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+.mongo-data
+*.tsbuildinfo
+.env*
+.mongo.log
+.web.log
+.api.log
