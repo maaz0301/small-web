@@ -1,0 +1,9 @@
+export type Via = 'typed' | 'link' | 'back' | 'forward' | 'history' | 'search';
+export const VIAS: Via[] = ['typed', 'link', 'back', 'forward', 'history', 'search'];
+export type Role = 'browser' | 'publisher' | 'both';
+
+export interface Person { id: string; name: string; role: Role }
+export interface Site { address: string; title: string; html: string; authorName: string; version: number }
+export interface SearchHit { address: string; title: string; snippet: string; score: number }
+export interface Visit { address: string; at: string; via: Via; found: boolean }
+export interface VisitPage { items: Visit[]; nextBefore: string | null }
