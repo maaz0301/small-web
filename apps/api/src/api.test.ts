@@ -44,6 +44,25 @@ describe('people', () => {
   });
 });
 
+describe('site icons', () => {
+  it('stores an emoji, shows it on read, list and search, carries it over, clears it, and refuses non-emoji', async () => {
+    const people = (await request(http).get('/api/people')).body as { id: string; role: string }[];
+    const pub = people.find((p) => p.role !== 'browser')!.id;
+    const send = (b: object) => publish({ personId: pub, address: 'iconpage', title: 'Icon page', html: '<h1>Icon</h1><p>zebrafish crossing</p>', ...b });
+    expect((await send({ icon: '🌊' })).status).toBe(201);
+    expect((await request(http).get('/api/sites/iconpage.zz')).body.icon).toBe('🌊');
+    expect((await request(http).get('/api/sites')).body.find((s: any) => s.address === 'iconpage.zz').icon).toBe('🌊');
+    expect((await request(http).get('/api/search?q=zebrafish')).body[0].icon).toBe('🌊');
+    await send({}); // version 2 without an icon keeps it
+    expect((await request(http).get('/api/sites/iconpage.zz')).body.icon).toBe('🌊');
+    await send({ icon: '🇵🇰' });
+    expect((await request(http).get('/api/sites/iconpage.zz')).body.icon).toBe('🇵🇰');
+    await send({ icon: '' }); // empty removes it
+    expect((await request(http).get('/api/sites/iconpage.zz')).body.icon).toBeUndefined();
+    for (const bad of ['abc', '<script>', '🌊🌊🌊', 'a🌊']) expect((await send({ icon: bad })).status).toBe(400);
+  });
+});
+
 describe('avatars', () => {
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   it('stores a picture, lists it, removes it, and rejects svg, fake and oversize images', async () => {
