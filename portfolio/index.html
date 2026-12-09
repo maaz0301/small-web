@@ -52,6 +52,15 @@
       <div class="stat"><b>2</b><span>layers around untrusted HTML</span></div>
     </div>
   </section>
+  <section>
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card"><h3>Browse</h3><p>Type an address or follow a link. <code>TIDEPOOL</code>, <code>zz://tidepool.zz/</code> and <code>tidepool</code> all reach the same page, and links to addresses that never existed lead to a "Nowhere" page.</p></div>
+      <div class="card"><h3>Retrace</h3><p>Back and forward come from one pure reducer. Going somewhere new from the middle of the stack drops Forward, and returning to a page restores where you were scrolled to.</p></div>
+      <div class="card"><h3>Search</h3><p>A weighted MongoDB text index finds pages by what is written in them, with a snippet around the match. Going back to results re-runs the same query.</p></div>
+      <div class="card"><h3>Publish</h3><p>Anyone can add a site: an address and a page of HTML. A live preview uses the same cleaning and the same sandbox as real pages. Edits add versions.</p></div>
+    </div>
+  </section>
 </main>
 
 <footer><div class="wrap">Built by <a href="https://github.com/maaz0301">maaz0301</a>. A project for a full stack technical assessment.</div></footer>
