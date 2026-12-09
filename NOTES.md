@@ -109,7 +109,7 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 
 ## Chrome-style layout
 
-The window follows the familiar browser layout: a grey frame with a tab strip, a toolbar with Back, Forward and Reload, a rounded address bar with an icon, a search box, a
+The window follows the familiar browser layout: a grey frame with a tab strip, a toolbar with Back, Forward and Reload, one rounded bar for both addresses and search, a
 profile avatar menu (switch person, add a person) and a three-dot menu (Publish a site, History, Customize, Add a person).
 Shortcuts: `Alt+Left` and `Alt+Right` for back and forward, `F5` or `Ctrl+R` to reload, `Ctrl+L` to focus the address bar.
 Reload fetches the current page again without adding a visit or a new back/forward entry, and keeps the scroll position.
@@ -136,6 +136,15 @@ Profile menu, then "Change picture…". The picture is cropped to a centred squa
 then stored with the person (`PUT` and `DELETE /api/people/:id/avatar`). The server accepts only png, jpeg or webp and checks the
 file signature (not just the label), so SVG and anything that could carry script is refused. It must be under 60,000 characters.
 Pictures show on the toolbar avatar and in the person list. Published pages still cannot contain images: that rule is unchanged.
+
+## One bar for addresses and search
+
+There is a single bar (`submitOmnibox` in `Browser.tsx`):
+- An explicit address (`tidepool.zz`, `zz://tidepool.zz`) always goes there. If nothing lives at it, you get the Nowhere page and the visit is recorded as a dead address.
+- A bare single word (`tidepool`, `TIDEPOOL`) goes to that site if it exists, otherwise it becomes a search.
+- Anything with spaces, or anything that is not a valid address (`example.com`), is a search. One character shows "Type at least 2 characters".
+- On a search page the bar shows the search words, and Back returns to the same results.
+One side effect: a bare word that is not a site, such as `old-pier`, now searches instead of showing Nowhere. Type `old-pier.zz` to reach the dead address.
 
 ## Extras beyond the brief
 
