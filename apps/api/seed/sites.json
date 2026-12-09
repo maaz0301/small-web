@@ -1,0 +1,62 @@
+[
+  {
+    "address": "tidepool.zz",
+    "title": "Tidepool",
+    "author": "Amara",
+    "html": "<h1>Tidepool</h1>\n<p>Every tide leaves a small ocean behind in the rocks. A tidepool is only a few hand-spans wide, yet it holds anemones, hermit crabs, limpets clamped to the stone, and the occasional shy blenny. Salt builds up as the sun draws the water down, so the creatures here have to survive swings that would kill most sea life in an afternoon.</p>\n<p>This page is the front door to a small collection of notes about one stretch of coast. Start with the <a href=\"lighthouse\">lighthouse</a> at the point, wander inland to the <a href=\"salt-marsh\">salt-marsh</a>, or read the <a href=\"tide-tables\">tide-tables</a> if you want to plan a visit. Collectors of curiosities will like <a href=\"sea-glass\">sea-glass</a>.</p>\n<p>An older note about the <a href=\"old-pier\">old-pier</a> used to live here, but nobody has been able to find it again.</p>"
+  },
+  {
+    "address": "lighthouse.zz",
+    "title": "The Lighthouse at the Point",
+    "author": "Amara",
+    "html": "<h1>The Lighthouse at the Point</h1>\n<p>The lantern room sits forty feet above the rocks, and the keeper's log records every night the light was lit since the first winter. The lens is a ring of cut glass prisms that bends a modest flame into a beam you can see from the far side of the bay. In fog the beam is useless, which is why the station also had a bell, and later a horn.</p>\n<p>Keepers worked in threes and rarely agreed about anything except the weather. Their notes on squalls are collected in the <a href=\"storm-diary\">storm-diary</a>, and the fog horn schedule lived in the <a href=\"fog-signal\">fog signal register</a>, which has since been lost. Boats leaving the <a href=\"harbour-notes\">harbour</a> still steer by the light.</p>\n<p>Walk back down the path to the <a href=\"tidepool\">tidepool</a> before the water comes in.</p>"
+  },
+  {
+    "address": "salt-marsh.zz",
+    "title": "The Salt Marsh",
+    "author": "Chen",
+    "html": "<h1>The Salt Marsh</h1>\n<p>Behind the shingle bank, the land flattens into a marsh that floods twice a day. Samphire grows thick along the creeks, a crunchy green plant that tastes of salt and has been picked here for centuries. Sea lavender turns the whole flat purple in late summer, and the mud is full of worms that feed thousands of waders.</p>\n<p>The marsh is a nursery. Young fish shelter in the creeks until they are big enough for open water, and the same creeks feed out towards the <a href=\"kelp-forest\">kelp-forest</a> beyond the rocks. Salt tolerance is everything here: plants that cannot excrete or store salt simply do not survive the first spring tide.</p>\n<p>Check the <a href=\"tide-tables\">tide-tables</a> before crossing the flats, and return to the <a href=\"tidepool\">tidepool</a> if you get lost.</p>"
+  },
+  {
+    "address": "kelp-forest.zz",
+    "title": "The Kelp Forest",
+    "author": "Chen",
+    "html": "<h1>The Kelp Forest</h1>\n<p>Just past the low-tide line the kelp begins, long brown ribbons anchored by a root-like holdfast to the rock. A good stand sways like a cathedral roof, rising ten metres from the seabed. Sea otters, if you are lucky, wrap themselves in fronds to sleep without drifting away.</p>\n<p>Kelp grows astonishingly fast, sometimes half a metre in a day, fed by cold water rich in nutrients. Storms tear whole plants loose and wash them up on the beach, where they rot into a smell the <a href=\"salt-marsh\">salt-marsh</a> birds love and visitors do not. Some of that wrack ends up as mulch for the fields behind the dunes.</p>\n<p>Old fishing crews swore the forest hid a wreck, charted on the <a href=\"lost-chart\">lost-chart</a> that no one has seen in years. Offshore divers sometimes find fragments of green glass, which connect to the story in <a href=\"sea-glass\">sea-glass</a>.</p>"
+  },
+  {
+    "address": "harbour-notes.zz",
+    "title": "Harbour Notes",
+    "author": "Farah",
+    "html": "<h1>Harbour Notes</h1>\n<p>The harbour is small enough that everybody knows whose boat is whose by the sound of its engine. There is one stone quay, a slipway, and a row of moorings marked by orange buoys that drag in every gale. The harbourmaster keeps a whiteboard of arrivals and an old brass barometer that nobody dares to adjust.</p>\n<p>Most mornings the first boats go out before light, steering by the <a href=\"lighthouse\">lighthouse</a>. Their catch is landed, weighed, and sold within an hour. Afterwards the <a href=\"net-menders\">net-menders</a> take over the quay, spreading torn nets across the stones. The summer ferry leaves from the end of the quay according to the <a href=\"ferry-timetable\">ferry-timetable</a>.</p>"
+  },
+  {
+    "address": "ferry-timetable.zz",
+    "title": "Ferry Timetable",
+    "author": "Farah",
+    "html": "<h1>Ferry Timetable</h1>\n<p>Departures run from the harbour at 08:15, 11:40 and 16:05 in summer, and only the morning boat in winter. The crossing takes thirty-five minutes in calm water and anything up to an hour when the wind is against the tide. Passengers are asked to arrive at the quay ten minutes early and to hold their hats.</p>\n<p>The timetable is built around the tide, not the clock. At low water the slipway dries out and the ferry cannot dock, so check the <a href=\"tide-tables\">tide-tables</a> before planning a day trip. Cancellations for weather are announced in the <a href=\"storm-diary\">storm-diary</a>, and general information lives in <a href=\"harbour-notes\">harbour-notes</a>.</p>\n<p>Fares are paid in cash to the deckhand, who also sells tea.</p>"
+  },
+  {
+    "address": "net-menders.zz",
+    "title": "The Net Menders",
+    "author": "Farah",
+    "html": "<h1>The Net Menders</h1>\n<p>A trawl net can tear on a single rock, and every tear is a day's lost catch. The net menders sit on upturned crates along the quay with wooden needles and balls of green twine, repairing mesh by feel faster than most people can tie their shoes. The mending-needle is shaped to carry a loop of twine through a knot in one motion.</p>\n<p>The craft is passed down informally. Apprentices spend their first months only cutting twine and tidying, then graduate to simple patches. Rumour says a good mender can tell the age of a net by smell alone. Their work shows up all along the <a href=\"harbour-notes\">harbour</a>, and tangled nets sometimes come back from the <a href=\"kelp-forest\">kelp-forest</a> trailing fronds.</p>\n<p>A chapter about the <a href=\"drowned-lane\">drowned-lane</a> fishing grounds was planned but never written. Colourful floats, once glass, are now a favourite find on <a href=\"sea-glass\">sea-glass</a> walks.</p>"
+  },
+  {
+    "address": "storm-diary.zz",
+    "title": "Storm Diary",
+    "author": "Amara",
+    "html": "<h1>Storm Diary</h1>\n<p>Entry, 3 November: a squall came in from the south-west at dusk, the barometer fell a full inch in an hour, and every window on the point rattled. The surf rose over the lower steps of the harbour and the ferry stayed in. By midnight the wind had backed and the worst was over.</p>\n<p>Entry, 19 January: a long grey day with sleet. The <a href=\"lighthouse\">lighthouse</a> lantern was lit at three in the afternoon and the horn run twice an hour. Fog signals were logged against the <a href=\"fog-signal\">fog-signal</a> book, though some entries are missing. Skipper Hale reports the ferry on the <a href=\"ferry-timetable\">ferry-timetable</a> turned back at the second buoy.</p>\n<p>Spring tides plus a storm surge are the real danger. Compare the dates here against the <a href=\"tide-tables\">tide-tables</a> to see why the worst floods always fall on the highest tides.</p>"
+  },
+  {
+    "address": "tide-tables.zz",
+    "title": "Tide Tables",
+    "author": "Chen",
+    "html": "<h1>Tide Tables</h1>\n<p>A tide table lists the time and height of every high and low water for a place. The sea rises and falls roughly twice a day because of the moon's pull, shifting about fifty minutes later each day. Spring tides, the biggest ones, come around full and new moon; neap tides, the smallest, fall at the quarters.</p>\n<p>Spring tides expose far more of the shore, which is when the best finds appear at the <a href=\"tidepool\">tidepool</a>. They also push the salt water deep into the <a href=\"salt-marsh\">salt-marsh</a> creeks. Boats use the same figures: the <a href=\"ferry-timetable\">ferry-timetable</a> shifts with the tide, and surge warnings are recorded in the <a href=\"storm-diary\">storm-diary</a>.</p>\n<p>Heights are given above chart datum, the lowest level the tide is expected to reach, so a negative number means an unusually low tide.</p>"
+  },
+  {
+    "address": "sea-glass.zz",
+    "title": "Sea Glass",
+    "author": "Amara",
+    "html": "<h1>Sea Glass</h1>\n<p>Sea glass is broken bottle that has been tumbled by waves for decades until the edges are soft and the surface frosted. Pale green and brown are common, white and aqua less so, and cobalt blue is rare enough that finders tell the story for years. Glass this old came from medicine bottles, ink pots and the floats on fishing nets.</p>\n<p>The best beaches are those with a gentle slope and plenty of gravel to do the tumbling. Hunt just after a spring tide, working along the wrack line. A pocketful of green is a normal day. The shore beside the <a href=\"tidepool\">tidepool</a> is productive, and fragments sometimes drift in from the <a href=\"kelp-forest\">kelp-forest</a>.</p>\n<p>The old floats mentioned by the <a href=\"net-menders\">net-menders</a> are the real prize.</p>"
+  }
+]
