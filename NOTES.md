@@ -85,8 +85,24 @@ Repeated UI lives in small shared pieces under `apps/web/src`:
 | `components/ui/Message.tsx` (error or muted text) | Browser, history, search results, publish dialog |
 | `components/ui/IconButton.tsx` (button whose label is also its tooltip) | Back and Forward |
 | `components/ui/SubmitInput.tsx` (one-field form) | Address bar, search box |
+| `components/ui/Modal.tsx` (dialog with title bar, Escape to close) | Publish, Customize, Add a person |
+| `components/ui/Segmented.tsx` (button group) | Customize, Add a person |
+| `components/ui/Avatar.tsx` (initial badge) | Top bar |
 | `hooks/useScrollRegistration.ts` | Site pane and search results (report scroll position before leaving) |
 | `hooks/useDebounced.ts` | Search results scroll reporting |
+
+## Adding people and customizing the look
+
+- **Add a person:** the `+` button next to the name picker opens a dialog (name, and whether they can browse, publish or both).
+  It calls `POST /api/people`. Names are unique ignoring case. Each new person starts with an empty history and their own
+  back/forward trail. There are still no accounts or passwords: a person is only a name.
+- **Customize:** the gear button opens a panel with a theme (light, dark, sepia), an accent colour, an interface size and a
+  page text size. It is saved in this browser (`localStorage`) and applied through CSS variables (`hooks/useSettings.ts`).
+  Page text size zooms only the published page inside its sandbox. Reset puts everything back to the defaults.
+- **Start page:** with nothing open yet, the browser shows a grid of every site on the small web.
+- **Validation fix:** each request body now names its DTO class explicitly (`valid(...)` in `apps/api/src/app.ts`). Before that,
+  `npm run dev` (tsx) did not emit the type metadata Nest needs, so bad bodies reached the database and returned a 500
+  instead of a 400. The tests did not show it because they use a different compiler.
 
 ## Extras beyond the brief
 
