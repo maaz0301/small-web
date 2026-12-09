@@ -111,7 +111,7 @@ rendering of site pages, and paging through search results.
 
 ## Assessment checklist
 
-Every item from the brief, with where it lives.
+Every item from the brief and the implementation spec, with where it lives. Last updated after the inert-links change.
 
 | Item | Status | Where |
 |---|---|---|
@@ -125,12 +125,19 @@ Every item from the brief, with where it lives.
 | Restore on return (scroll position, search results) | Done | `scrollY` in each entry, `SearchResults.tsx` |
 | History per person, scrollable, jumpable | Done | `GET /api/people/:id/visits` |
 | Containing HTML we did not write | Done | `apps/api/src/sanitize.ts` and the sandboxed iframe in `SitePane.tsx` |
+| External links (`https:`, `javascript:`, `//host`) | Done: kept as links, made inert (`#blocked`) | `inertExternalHref` in `sanitize.ts`, test in `sanitize.test.ts` |
+| Hostile page (script, `onerror`, `javascript:`, iframe, meta refresh, base) renders with all of it gone | Done | `sanitize.test.ts`, `api.test.ts` |
+| Publishing to an existing address makes version 2, and the old history still opens | Done | `api.test.ts` |
+| A person's back/forward stack survives a reload and is separate per person | Done | `navstates`, `PUT /api/people/:id/nav` |
 | Seed command, about 10 linked sites, dead links | Done | `npm run seed -w apps/api`, 10 sites, 4 dead links |
 | A handful of people, authors with several sites | Done | 6 people, Amara 4, Chen 3, Farah 3 sites |
 | About an hour of history, repeat visits, long trails, one person who has been nearly everywhere | Done | 214 visits, Bilal visited all 10 sites |
 | Seeding twice does not double the web, and the data is the same each time | Done | `npm run seed:check -w apps/api` |
-| Git repository with real commit history | Done | 10 commits on `main` |
-| Commands to run both sides and the seed | Done | README.md, this file |
+| Git repository with real commit history | Done | 56 small commits on `main` (the older history is in the local branch `backup/before-split`) |
+| Commands to run both sides and the seed | Done | README.md, this file (one command per block, no Docker needed) |
+| Reusable frontend components | Done | `apps/web/src/components/ui/`, `apps/web/src/hooks/` |
+| Project portfolio page | Done | `portfolio/index.html` |
+| 59 automated tests pass (26 history, 26 sanitiser, 7 API) and typecheck is clean | Done | `npm test`, `npm run typecheck` |
 | **Narrated 4 to 5 minute screen recording** | **Not done: you record it** | See below |
 
 Points to cover in the recording: a trail four pages deep, back and forward across it, a search and a
@@ -138,6 +145,9 @@ return to its results, a publish, and an address that leads nowhere. While you d
 (`sites`, `visits`, `navstates`), how back and forward are made to hold (one pure reducer, saved per
 person), how the HTML is contained (server cleaning plus a sandboxed iframe), and what was left out
 (see "Left out on purpose").
+
+Small differences from the spec, all within the brief: Amara, Chen and Farah own 4, 3 and 3 sites instead of 3, 2 and 2,
+and no lint config was added.
 
 ## Commands
 
