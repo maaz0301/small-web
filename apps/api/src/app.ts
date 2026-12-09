@@ -17,6 +17,12 @@ function oid(id: string): Types.ObjectId {
   return new Types.ObjectId(id);
 }
 
+/**
+ * Names the DTO class explicitly. Nest normally reads it from emitted type metadata, which tsx (used by
+ * `npm run dev`) does not emit, so without this a bad body would reach the database instead of getting a 400.
+ */
+const valid = (expectedType: new () => object) => new ValidationPipe({ whitelist: true, transform: true, expectedType });
+
 // ---------- DTOs ----------
 class PublishDto {
   @IsString() personId: string;
@@ -71,7 +77,7 @@ class ApiController {
 
   /** There are no accounts: adding a person just adds a name to pick from. Names are unique (case-insensitive). */
   @Post('people')
-  async addPerson(@Body() b: PersonDto) {
+  async addPerson(@Body(valid(PersonDto)) b: PersonDto) {
     const name = b.name.trim().split(/\s+/).join(' ');
     if (!name) throw new BadRequestException({ error: 'Type a name.' });
     const taken = await this.people.findOne({ name }).collation({ locale: 'en', strength: 2 }).lean();
@@ -103,13 +109,13 @@ class ApiController {
 
   @Post('sites/preview')
   @HttpCode(200)
-  preview(@Body() b: PreviewDto) {
+  preview(@Body(valid(PreviewDto)) b: PreviewDto) {
     if (Buffer.byteLength(b.html) > MAX_HTML_BYTES) throw new PayloadTooLargeException({ error: 'html over 200 KB' });
     return { html: renderDocument(preparePage(b.html).html) };
   }
 
   @Post('sites')
-  async publish(@Body() b: PublishDto) {
+  async publish(@Body(valid(PublishDto)) b: PublishDto) {
     const a = parseAddress(b.address);
     if (!a.ok) throw new BadRequestException({ error: a.error });
     if (!b.html.trim()) throw new BadRequestException({ error: 'html is empty' });
@@ -160,7 +166,7 @@ class ApiController {
 
   @Put('people/:id/nav')
   @HttpCode(204)
-  async putNav(@Param('id') id: string, @Body() b: NavDto) {
+  async putNav(@Param('id') id: string, @Body(valid(NavDto)) b: NavDto) {
     await this.person(id);
     if (b.index < -1 || b.index >= Math.max(b.entries.length, 0) && !(b.entries.length === 0 && b.index === -1))
       throw new BadRequestException({ error: 'index out of range' });
@@ -170,7 +176,7 @@ class ApiController {
 
   @Post('people/:id/visits')
   @HttpCode(201)
-  async addVisit(@Param('id') id: string, @Body() b: VisitDto) {
+  async addVisit(@Param('id') id: string, @Body(valid(VisitDto)) b: VisitDto) {
     await this.person(id);
     await this.visits.create({ personId: oid(id), address: b.address, via: b.via, found: b.found, at: new Date(), seed: false });
   }
@@ -222,3 +228,4 @@ export function appModule(uri: string) {
 }
 
 export const validationPipe = () => new ValidationPipe({ whitelist: true, transform: true });
+
