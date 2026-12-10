@@ -50,3 +50,22 @@ describe('extract', () => {
     expect(extract('<h1>Tide</h1><p>granite</p><ul><li>a</li><li>b</li></ul>').text).toBe('Tide granite a b');
   });
 });
+
+describe('links written with the small web\'s own origin', () => {
+  const link = (href: string) => sanitizePage(`<a href="${href}">x</a>`);
+  it('become relative addresses', () => {
+    expect(link('http://localhost:3000/lighthouse')).toBe('<a href="lighthouse">x</a>');
+    expect(link('http://localhost:3000/old-pier')).toBe('<a href="old-pier">x</a>');
+    expect(link('http://127.0.0.1:3000/Tidepool.zz/')).toBe('<a href="tidepool.zz">x</a>');
+  });
+  it('still block anything else', () => {
+    for (const h of [
+      'http://localhost:4000/api/sites', // another port
+      'http://localhost:3000/a/b', // not a single address
+      'http://localhost:3000/lighthouse?x=1', 'http://localhost:3000/lighthouse#top',
+      'http://user:pw@localhost:3000/lighthouse',
+      'http://localhost.evil.com/lighthouse', 'https://evil.com/lighthouse',
+      'javascript:alert(1)', 'http://localhost:3000/..%2f..',
+    ]) expect(link(h)).toBe('<a href="#blocked">x</a>');
+  });
+});
