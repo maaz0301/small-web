@@ -274,9 +274,10 @@ class ApiController {
 
 /** ~160 chars around the first match. Returned as plain text; the client never renders it as HTML. */
 export function snippet(text: string, terms: string[]): string {
-  const lower = text.toLowerCase();
-  let at = -1;
-  for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  // Whole words only (a word may carry a suffix: night, nights), so "night" is not found inside "midnight".
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = terms.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.map(esc).join('|')})`, 'iu') : null;
+  const at = re ? text.search(re) : -1;
   if (at < 0) return text.slice(0, 160);
   const start = Math.max(0, at - 60);
   return (start > 0 ? '…' : '') + text.slice(start, start + 160) + (start + 160 < text.length ? '…' : '');
