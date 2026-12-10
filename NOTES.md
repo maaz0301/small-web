@@ -48,8 +48,8 @@ this data instead of being stored. "Nowhere" is a visit with `found: false`.
 ## Containing HTML we did not write (two layers)
 
 1. **Server: `apps/api/src/sanitize.ts`.** It only allows text-structure tags. It removes
-   `<script>`, `on*` handlers, `javascript:`, images and media,
-   iframes, forms, `<meta>`, `<link>` and `<base>`. External links (`https:`, `javascript:`, `//host`) stay
+   `<script>`, `on*` handlers, `javascript:`, media,
+   images that are not a plain `http(s)` link, iframes, forms, `<meta>`, `<link>` and `<base>`. External links (`https:`, `javascript:`, `//host`) stay
    in the page as links but their target becomes `#blocked`, so they do nothing and show a notice. In `<style>` it removes `@import` and `url()`.
    It then adds a strict Content-Security-Policy (`default-src 'none'`, `script-src 'none'`, and so on)
    as the first thing in `<head>`.
@@ -58,7 +58,7 @@ this data instead of being stored. "Nowhere" is a visit with `found: false`.
    are all off. `allow-same-origin` is there only so our own code can catch link clicks and read the
    scroll position, and that is safe because no script can run inside the frame.
 
-**What this costs authors:** no JavaScript, no images, fonts or outside CSS, no forms, and no working links to
+**What this costs authors:** no JavaScript, no uploaded or embedded images (only an `<img src="https://...">` link), no fonts or outside CSS (no `url()` either), no forms, and no working links to
 real websites (they still show as links, but are inert). The one exception: a link written with the small web's own address, like `http://localhost:3000/lighthouse`, is turned into the relative address `lighthouse` (set `SMALL_WEB_ORIGINS` to change the origins). Scripts, `fetch` and API calls stay blocked. They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
 
 ## Seed data
@@ -137,7 +137,7 @@ Saved in this browser only: the look (theme, accent, sizes) and who was last bro
 Profile menu, then "Change picture…". The picture is cropped to a centred square and shrunk to 128 px in the browser (`lib/image.ts`),
 then stored with the person (`PUT` and `DELETE /api/people/:id/avatar`). The server accepts only png, jpeg or webp and checks the
 file signature (not just the label), so SVG and anything that could carry script is refused. It must be under 60,000 characters.
-Pictures show on the toolbar avatar and in the person list. Published pages still cannot contain images: that rule is unchanged.
+Pictures show on the toolbar avatar and in the person list. Published pages can show an image only as a link (see below).
 
 ## One bar for addresses and search
 
@@ -163,6 +163,18 @@ day, with the time, the site's icon, the address, and how they got there. Dead a
 the same tab, and Back returns to the list. Choosing History again switches to the tab that already shows it. Opening the page is not
 itself a visit. It loads more as you scroll.
 
+## Images in pages (by link)
+
+A page can show a picture with `<img src="https://...">`. Nothing is uploaded or hosted: the browser fetches the image from the
+link. The server keeps `src`, `alt`, `width` and `height`, and only when `src` is a plain `http(s)` link. `data:`, relative,
+`//host`, `javascript:` and `blob:` sources are dropped (the `alt` text stays). It also forces `loading="lazy"` and
+`referrerpolicy="no-referrer"`, and the page policy allows `img-src https: http:` only. CSS `url()` is still removed, so
+backgrounds cannot load anything.
+
+**What this costs:** the reader's browser contacts the image's host (that host sees the reader's IP address), and a page's
+look depends on someone else's server staying up. This deliberately goes against the brief's "no images or assets to host" and
+"no real network"; say so in the walkthrough.
+
 ## Extras beyond the brief
 
 - **Back/forward saved on the server per person**, so it survives a reload or a switch between people
@@ -176,7 +188,7 @@ itself a visit. It loads more as you scroll.
 
 ## Left out on purpose
 
-Following the brief's scope: no login or accounts, no tabs, bookmarks, images or downloads. Also left
+Following the brief's scope: no login or accounts, no bookmarks or downloads (tabs, profile pictures and images-by-link are deliberate exceptions). Also left
 out: protection against two people editing the same page at once (the last edit wins), server-side
 rendering of site pages, and paging through search results.
 
