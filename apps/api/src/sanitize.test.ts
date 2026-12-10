@@ -69,3 +69,32 @@ describe('links written with the small web\'s own origin', () => {
     ]) expect(link(h)).toBe('<a href="#blocked">x</a>');
   });
 });
+
+describe('images', () => {
+  const img = (src: string, extra = '') => sanitizePage(`<img src="${src}" alt="boat" ${extra}>`);
+  it('are kept when they are an http(s) link, lazy and without a Referer', () => {
+    const out = img('https://example.com/boat.jpg', 'width="300" onerror="alert(1)" style="x" srcset="https://e.com/b 2x"');
+    expect(out).toContain('src="https://example.com/boat.jpg"');
+    expect(out).toContain('alt="boat"'); expect(out).toContain('width="300"');
+    expect(out).toContain('loading="lazy"'); expect(out).toContain('referrerpolicy="no-referrer"');
+    for (const bad of ['onerror', 'style=', 'srcset', 'alert']) expect(out).not.toContain(bad);
+  });
+  it('are dropped (alt text kept) for anything that is not a plain http(s) link', () => {
+    for (const src of ['x', '/local.png', '//evil.com/a.png', 'data:image/png;base64,AAAA', 'javascript:alert(1)', 'blob:http://a/b', 'ftp://a/b.png'])
+      expect(img(src)).not.toContain('<img');
+    expect(img('x')).toContain('boat');
+    expect(img('https://a.com/x" onerror="y')).not.toContain('onerror'); // a quote cannot smuggle in a handler
+  });
+  it('are allowed by the page policy only over http(s)', () => {
+    expect(CSP).toContain('img-src https: http:');
+    expect(CSP).not.toMatch(/img-src[^;]*data:/);
+  });
+});
+
+describe('class attribute', () => {
+  it('is kept so a page can style itself, but style=, id and handlers are not', () => {
+    const out = sanitizePage('<p class="big note" id="x" style="color:red" onclick="a()">hi</p>');
+    expect(out).toContain('class="big note"');
+    for (const bad of ['id=', 'style=', 'onclick']) expect(out).not.toContain(bad);
+  });
+});
