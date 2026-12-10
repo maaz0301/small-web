@@ -35,12 +35,31 @@ const EXTERNAL_HREF = /^\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 export const INERT_HREF = '#blocked';
 
 /**
+ * The small web's own origin(s): a link written as http://localhost:3000/lighthouse points INTO the
+ * small web, so it becomes the relative address "lighthouse". Only the origin, exactly one path
+ * segment that is a valid address, and nothing else (no query, fragment, credentials or other port)
+ * qualifies; every other absolute URL still goes through the inert path below.
+ */
+const OWN_ORIGINS = (process.env.SMALL_WEB_ORIGINS ?? 'http://localhost:3000,http://127.0.0.1:3000').split(',').map((o) => o.trim());
+const OWN_PATH = /^\/([a-z0-9][a-z0-9-]*(?:\.zz)?)\/?$/i;
+export function ownAddress(href: string | undefined): string | null {
+  if (!href) return null;
+  let u: URL;
+  try { u = new URL(href.trim()); } catch { return null; }
+  if (!OWN_ORIGINS.includes(u.origin) || u.username || u.password || u.search || u.hash) return null;
+  const m = OWN_PATH.exec(u.pathname);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
  * External links are kept in the page (the text still looks like a link) but their target is replaced
  * with an inert fragment, so the original URL is never stored or served. The browser's click handler
  * (SitePane.tsx) sees an invalid address and shows an "external links are disabled" notice.
  */
 function inertExternalHref(tagName: string, attribs: Record<string, string>) {
   const href = attribs.href;
+  const own = ownAddress(href);
+  if (own) return { tagName, attribs: { ...attribs, href: own } };
   if (href !== undefined && EXTERNAL_HREF.test(href)) return { tagName, attribs: { ...attribs, href: INERT_HREF } };
   return { tagName, attribs };
 }
