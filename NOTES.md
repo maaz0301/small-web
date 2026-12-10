@@ -59,7 +59,7 @@ this data instead of being stored. "Nowhere" is a visit with `found: false`.
    scroll position, and that is safe because no script can run inside the frame.
 
 **What this costs authors:** no JavaScript, no images, fonts or outside CSS, no forms, and no working links to
-real websites (they still show as links, but are inert). They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
+real websites (they still show as links, but are inert). The one exception: a link written with the small web's own address, like `http://localhost:3000/lighthouse`, is turned into the relative address `lighthouse` (set `SMALL_WEB_ORIGINS` to change the origins). Scripts, `fetch` and API calls stay blocked. They keep headings, paragraphs, lists, tables, `details`/`summary` and inline `<style>`.
 
 ## Seed data
 
