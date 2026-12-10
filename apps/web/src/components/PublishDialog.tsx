@@ -58,7 +58,7 @@ export default function PublishDialog({ people, defaultPersonId, onClose, onPubl
             <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="My page" /></Field>
             <Field label="Icon (an emoji, optional)"><IconPicker value={icon ?? ''} onChange={setIcon} /></Field>
             <Field label="HTML" grow><textarea value={html} onChange={(e) => setHtml(e.target.value)} spellCheck={false} /></Field>
-            <Message className="small">Scripts, images, forms, iframes are removed, and external links are made inert. Publishing to an existing address adds a new version.</Message>
+            <Message className="small">Scripts, forms and iframes are removed, images work only as an https link, and external links are made inert. Publishing to an existing address adds a new version.</Message>
             {error && <Message kind="err">{error}</Message>}
             <div className="actions">
               <button onClick={onClose}>Cancel</button>

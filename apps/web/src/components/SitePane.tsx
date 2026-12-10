@@ -10,7 +10,7 @@
  *   link clicks and read scroll position; that is safe precisely because scripts are off.
  *   srcdoc carries a CSP (injected by the server) that also forbids network loads.
  *
- * WHAT AUTHORS CAN NO LONGER DO: run JavaScript, load images/fonts/stylesheets, submit forms,
+ * WHAT AUTHORS CAN NO LONGER DO: run JavaScript, load fonts/stylesheets, show images other than an http(s) link, submit forms,
  * open windows, navigate the app, or restyle anything outside this rectangle.
  */
 import { useEffect, useRef } from 'react';
