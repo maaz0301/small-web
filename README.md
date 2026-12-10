@@ -15,7 +15,7 @@ Everything a page can contain is sanitised, because anyone can publish.
 
 ## Run it
 
-You need Node.js 20 or newer. Run each command in its own terminal, in this order.
+You need Node.js 18.18 or newer. Run each command in its own terminal, in this order.
 
 **1. Install**
 
@@ -23,7 +23,7 @@ You need Node.js 20 or newer. Run each command in its own terminal, in this orde
 npm install
 ```
 
-**2. MongoDB** on :27017 (leave it running; data is kept in `.mongo-data`)
+**2. MongoDB** on :27017 (leave it running; data is kept in `.mongo-data`; the first start downloads a MongoDB binary, so it needs internet once)
 
 ```bash
 npm run mongo -w apps/api
