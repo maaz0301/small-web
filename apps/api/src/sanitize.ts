@@ -5,7 +5,8 @@
  * This file strips everything that can execute, navigate, load, or restyle outside the page.
  *
  * WHAT AUTHORS CAN NO LONGER WRITE: JavaScript (<script>, on* handlers, javascript: URLs),
- * images/audio/video/svg, <iframe>/<object>/<embed>, forms and inputs, <link>/<meta>/<base>
+
+ * audio/video/svg, images other than <img src="https://..."> (no data: or relative sources, no srcset), <iframe>/<object>/<embed>, forms and inputs, <link>/<meta>/<base>
  * (so no external stylesheets/fonts, no meta-refresh, no base-URL hijack), and any link whose
  * target is not a relative address (https://evil.com is kept as text but made inert: href="#blocked"). They keep text structure,
  * tables, details/summary and inline <style> (with @import and url() removed).
@@ -18,7 +19,7 @@ export const ALLOWED_TAGS = [
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'p', 'a', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'em', 'strong', 'br', 'hr',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
-  'div', 'span', 'section', 'article', 'header', 'footer', 'nav', 'details', 'summary', 'style',
+  'div', 'span', 'section', 'article', 'header', 'footer', 'nav', 'details', 'summary', 'style', 'img',
 ];
 
 /** Remove CSS features that can fetch resources or import other sheets. */
@@ -64,12 +65,23 @@ function inertExternalHref(tagName: string, attribs: Record<string, string>) {
   return { tagName, attribs };
 }
 
+/**
+ * Images are shown only when they are a link (http/https). Each one is forced to load lazily and to send no
+ * Referer, so the page the reader is on is not leaked to the image's host. An image without such a link is dropped.
+ */
+function imageFromLink(tagName: string, attribs: Record<string, string>) {
+  const src = (attribs.src ?? '').trim();
+  if (!/^https?:\/\/[^\s"'<>]+$/i.test(src)) return { tagName: 'span', attribs: {}, text: attribs.alt ?? '' };
+  return { tagName, attribs: { ...attribs, src, loading: 'lazy', referrerpolicy: 'no-referrer' } };
+}
+
 export function sanitizePage(raw: string): string {
   const out = sanitizeHtml(raw, {
     allowedTags: ALLOWED_TAGS,
-    allowedAttributes: { a: ['href'] }, // no on*, style=, class, id, target ...
+    allowedAttributes: { '*': ['class'], a: ['href'], img: ['src', 'alt', 'width', 'height', 'loading', 'referrerpolicy'] }, // class only hooks the page's own <style>; no on*, style=, id, target, srcset ...
     allowedSchemes: [], // belt and braces: nothing with a scheme survives (see transformTags)
-    transformTags: { a: inertExternalHref }, // external links stay visible but go nowhere
+    allowedSchemesByTag: { img: ['http', 'https'] }, // an image may only be a plain http(s) link: no data:, javascript:, blob:
+    transformTags: { a: inertExternalHref, img: imageFromLink }, // external links stay visible but go nowhere
     allowProtocolRelative: false,
     allowVulnerableTags: true, // we allow <style>; its text is cleaned in textFilter below
     disallowedTagsMode: 'discard', // <script>/<iframe> etc. removed with their content
@@ -80,7 +92,7 @@ export function sanitizePage(raw: string): string {
 }
 
 export const CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'";
+  "default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; script-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'";
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
