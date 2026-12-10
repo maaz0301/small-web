@@ -5,7 +5,7 @@ import { json } from 'express';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { appModule, validationPipe } from './app';
+import { appModule, validationPipe, snippet } from './app';
 import { Person } from './schemas';
 
 let mongo: MongoMemoryServer; let app: any; let http: any;
@@ -168,5 +168,19 @@ describe('nav + visits', () => {
     const p2 = (await request(http).get(`/api/people/${bilal}/visits`).query({ limit: 2, before: p1.nextBefore })).body;
     expect(p2.items.map((v: any) => v.address)).toEqual(['a.zz']); expect(p2.nextBefore).toBeNull();
     expect((await request(http).get(`/api/people/${amara}/visits`)).body.items).toEqual([]);
+  });
+});
+
+describe('search snippets', () => {
+  const text = 'By midnight the wind had backed. ' + 'The sea stayed grey all day long. '.repeat(8) + 'A wall came away in the night, about four metres of it.';
+  it('point at the whole word, not a match inside another word', () => {
+    const s = snippet(text, ['night']);
+    expect(s).toContain('in the night');
+    expect(s).not.toContain('midnight');
+  });
+  it('accept a suffix on the word and special characters in the query', () => {
+    expect(snippet('Many nights passed.', ['night'])).toContain('nights');
+    expect(snippet('nothing to see (here)', ['(here'])).toContain('nothing');
+    expect(snippet('abc', [])).toBe('abc');
   });
 });
